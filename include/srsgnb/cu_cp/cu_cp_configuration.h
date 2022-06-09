@@ -20,7 +20,6 @@ namespace srs_cu_cp {
 /// Configuration passed to CU CP.
 struct cu_cp_configuration {
   task_executor*       cu_executor = nullptr;
-  f1c_message_handler* f1c_msg_hdl = nullptr;
 };
 
 } // namespace srs_cu_cp

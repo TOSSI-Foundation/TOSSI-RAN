@@ -6,4 +6,5 @@
 # the distribution.
 #
 
+add_subdirectory(mac)
 add_subdirectory(phy)

@@ -18,6 +18,7 @@ namespace srsgnb {
 /// DL Buffer state update for a given RLC bearer.
 struct dl_bsr_indication_message {
   du_ue_index_t ue_index;
+  rnti_t        rnti;
   lcid_t        lcid;
   unsigned      bsr;
 };

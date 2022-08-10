@@ -6,4 +6,5 @@
 # the distribution.
 #
 
+add_subdirectory(adaptors)
 add_subdirectory(prach)

@@ -1,0 +1,10 @@
+#
+# Copyright 2013-2022 Software Radio Systems Limited
+#
+# By using this file, you agree to the terms and conditions set
+# forth in the LICENSE file which can be found at the top level of
+# the distribution.
+#
+
+set(SOURCES f1u_connector/f1u_local_connector_impl.cpp)
+add_library(srsgnbapp_f1u_connector STATIC ${SOURCES})

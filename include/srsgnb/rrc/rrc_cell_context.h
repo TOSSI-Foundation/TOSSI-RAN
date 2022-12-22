@@ -18,8 +18,8 @@ namespace srs_cu_cp {
 
 // Cell-related configuration used by the RRC.
 struct rrc_cell_context {
-  nr_cell_global_identity cgi;
-  uint32_t                tac;
+  nr_cell_global_id_t cgi;
+  uint32_t            tac;
 };
 
 } // namespace srs_cu_cp

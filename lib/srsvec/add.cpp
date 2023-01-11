@@ -21,7 +21,7 @@ static void add_fff_simd(const float* x, const float* y, float* z, std::size_t l
 
 #if SRSRAN_SIMD_F_SIZE
   if (SIMD_IS_ALIGNED(x) && SIMD_IS_ALIGNED(y) && SIMD_IS_ALIGNED(z)) {
-    for (; i + SRSRAN_SIMD_F_SIZE < len + 1; i += SRSRAN_SIMD_F_SIZE) {
+    for (std::size_t i_end = (len / SRSRAN_SIMD_F_SIZE) * SRSRAN_SIMD_F_SIZE; i != i_end; i += SRSRAN_SIMD_F_SIZE) {
       simd_f_t a = srsran_simd_f_load(&x[i]);
       simd_f_t b = srsran_simd_f_load(&y[i]);
 
@@ -30,7 +30,7 @@ static void add_fff_simd(const float* x, const float* y, float* z, std::size_t l
       srsran_simd_f_store(&z[i], r);
     }
   } else {
-    for (; i + SRSRAN_SIMD_F_SIZE < len + 1; i += SRSRAN_SIMD_F_SIZE) {
+    for (std::size_t i_end = (len / SRSRAN_SIMD_F_SIZE) * SRSRAN_SIMD_F_SIZE; i != i_end; i += SRSRAN_SIMD_F_SIZE) {
       simd_f_t a = srsran_simd_f_loadu(&x[i]);
       simd_f_t b = srsran_simd_f_loadu(&y[i]);
 
@@ -52,7 +52,7 @@ static void add_sss_simd(const int16_t* x, const int16_t* y, int16_t* z, std::si
 
 #if SRSRAN_SIMD_S_SIZE
   if (SIMD_IS_ALIGNED(x) && SIMD_IS_ALIGNED(y) && SIMD_IS_ALIGNED(z)) {
-    for (; i + SRSRAN_SIMD_S_SIZE < len + 1; i += SRSRAN_SIMD_S_SIZE) {
+    for (std::size_t i_end = (len / SRSRAN_SIMD_F_SIZE) * SRSRAN_SIMD_F_SIZE; i != i_end; i += SRSRAN_SIMD_F_SIZE) {
       simd_s_t a = srsran_simd_s_load(&x[i]);
       simd_s_t b = srsran_simd_s_load(&y[i]);
 

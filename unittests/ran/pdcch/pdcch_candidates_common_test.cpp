@@ -10,21 +10,20 @@
 
 #include "pdcch_candidates_common_test_data.h"
 #include "srsgnb/adt/span.h"
-#include "srsgnb/support/srsgnb_test.h"
+#include "gtest/gtest.h"
 
 using namespace srsgnb;
 
-int main()
-{
-  for (const test_case_t& test_case : pdcch_candidates_common_test_data) {
-    pdcch_candidate_list candidates = pdcch_candidates_common_ss_get_lowest_cce(test_case.config);
-    TESTASSERT_EQ(span<const uint8_t>(test_case.candidates),
-                  span<const uint8_t>(candidates),
-                  "Failed for aggregation_level={} nof_candidates={} nof_cce_coreset={}.",
-                  test_case.config.L,
-                  test_case.config.nof_candidates,
-                  test_case.config.nof_cce_coreset);
-  }
+class PdcchCandidatesFixture : public ::testing::TestWithParam<test_case_t>
+{};
 
-  return 0;
+TEST_P(PdcchCandidatesFixture, Common)
+{
+  const test_case_t&   test_case  = GetParam();
+  pdcch_candidate_list candidates = pdcch_candidates_common_ss_get_lowest_cce(test_case.config);
+  ASSERT_EQ(span<const uint8_t>(test_case.candidates), span<const uint8_t>(candidates));
 }
+
+INSTANTIATE_TEST_SUITE_P(PdcchCandidatesCommon,
+                         PdcchCandidatesFixture,
+                         ::testing::ValuesIn(pdcch_candidates_common_test_data));

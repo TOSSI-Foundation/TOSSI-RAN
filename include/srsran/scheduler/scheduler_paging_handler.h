@@ -12,12 +12,13 @@
 
 #include "srsran/ran/du_types.h"
 #include "srsran/ran/nr_cgi.h"
+#include "srsran/ran/paging_information.h"
 
 namespace srsran {
 
 struct sched_paging_information {
   /// Type of Paging. RAN initiated or CN initiated.
-  enum paging_identity_type { ran_ue_paging_identity, cn_ue_paging_identity } paging_type_indicator;
+  paging_identity_type paging_type_indicator;
   /// Paging identity assigned to UE. Possible values are \c I-RNTI-Value (Bit string of size 40) and \c NG-5G-S-TMSI
   /// (Bit string of size 48). See TS 38.331.
   uint64_t paging_identity;

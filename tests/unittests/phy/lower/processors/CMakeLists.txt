@@ -6,4 +6,4 @@
 # the distribution.
 #
 
-add_subdirectory(prach)
+add_subdirectory(uplink)

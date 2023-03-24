@@ -19,7 +19,7 @@ class baseband_gateway_buffer;
 
 /// \brief Lower physical layer uplink processor - Baseband interface.
 ///
-/// Processes baseband samples, it derives the symbol and slot timing from the number of processed samples.
+/// Processes baseband samples. It derives the symbol and slot timing from the number of processed samples.
 class uplink_processor_baseband
 {
 public:

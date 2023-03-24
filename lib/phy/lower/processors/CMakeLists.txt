@@ -7,4 +7,5 @@
 #
 
 add_subdirectory(adaptors)
+add_subdirectory(downlink)
 add_subdirectory(uplink)

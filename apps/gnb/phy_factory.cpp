@@ -16,8 +16,8 @@
 
 using namespace srsran;
 
-std::unique_ptr<lower_phy> srsran::create_lower_phy(lower_phy_configuration& config,
-                                                    unsigned                 max_nof_prach_concurrent_requests)
+inline std::unique_ptr<lower_phy> srsran::create_lower_phy(lower_phy_configuration& config,
+                                                           unsigned                 max_nof_prach_concurrent_requests)
 {
   // Create DFT factory. It tries to create a FFTW based factory. If FFTW library is not available, it creates a generic
   // DFT factory.

@@ -9,7 +9,7 @@
  */
 
 /// \file
-/// \brief Channel precoder implementation for an arbitrary number of layers and transmit ports.
+/// \brief Channel precoder generic implementation.
 
 #pragma once
 

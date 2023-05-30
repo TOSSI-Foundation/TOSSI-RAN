@@ -22,26 +22,26 @@ ru_ofh:
       ru_mac_addr: 70:b3:d5:e1:5b:06                              # RU MAC address.
       du_mac_addr: 80:61:5f:0d:df:aa                              # DU MAC address.
       vlan_tag: 1                                                 # VLAN tag value.
-      prach_port_id: 4                                            # PRACH eAXC port value.
-      dl_port_id: [0,1]                                           # Downlink eAXC port values.
-      ul_port_id: 1                                               # Uplink eAXC port values.
+      prach_port_id: 4                                            # PRACH eAxC port value.
+      dl_port_id: [0,1]                                           # Downlink eAxC port values.
+      ul_port_id: 1                                               # Uplink eAxC port values.
 
 cell_cfg:
-  dl_arfcn: 634548                                              # ARFCN of the downlink carrier (center frequency).
-  band: 78                                                      # The NR band.
-  channel_bandwidth_MHz: 20                                     # Bandwith in MHz. Number of PRBs will be automatically derived.
-  common_scs: 30                                                # Subcarrier spacing in kHz used for data.
-  plmn: "00101"                                                 # PLMN broadcasted by the gNB.
-  tac: 7                                                        # Tracking area code (needs to match the core configuration).
-  pci: 1                                                        # Physical cell ID.
+  dl_arfcn: 634548                                                # ARFCN of the downlink carrier (center frequency).
+  band: 78                                                        # The NR band.
+  channel_bandwidth_MHz: 20                                       # Bandwith in MHz. Number of PRBs will be automatically derived.
+  common_scs: 30                                                  # Subcarrier spacing in kHz used for data.
+  plmn: "00101"                                                   # PLMN broadcasted by the gNB.
+  tac: 7                                                          # Tracking area code (needs to match the core configuration).
+  pci: 1                                                          # Physical cell ID.
   prach:
-    prach_config_index: 7                                       # PRACH configuration index.
-    prach_root_sequence_index: 1                                # PRACH root sequence index.
-    zero_correlation_zone: 0                                    # Zero correlation zone.
-    prach_frequency_start: 0                                    # Offset in P of lowest PRACH transmission occasion in frequency domain respective to PRB 0.
+    prach_config_index: 7                                         # PRACH configuration index.
+    prach_root_sequence_index: 1                                  # PRACH root sequence index.
+    zero_correlation_zone: 0                                      # Zero correlation zone.
+    prach_frequency_start: 0                                      # Offset in PRBs of lowest PRACH transmission occasion in frequency domain respective to PRB 0.
   tdd_ul_dl_cfg:
-    nof_dl_slots: 7                                             # Number of downlink slots in the TDD pattern.
-    nof_ul_slots: 2                                             # Number of uplink slots in the TDD pattern.
+    nof_dl_slots: 7                                               # Number of downlink slots in the TDD pattern.
+    nof_ul_slots: 2                                               # Number of uplink slots in the TDD pattern.
 
 log:
   filename: /tmp/gnb.log                                          # Path of the log file.

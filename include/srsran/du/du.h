@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "srsran/f1ap/common/f1ap_common.h"
+
 namespace srsran {
 
 class du
@@ -22,6 +24,9 @@ public:
 
   /// \brief Stop the DU.
   virtual void stop() = 0;
+
+  /// \brief Get the handler for F1AP Rx PDUs coming from the CU-CP.
+  virtual f1ap_message_handler& get_f1ap_message_handler() = 0;
 };
 
 } // namespace srsran

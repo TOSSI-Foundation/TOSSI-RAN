@@ -11,19 +11,21 @@
 #pragma once
 
 #include "srsran/du/du.h"
+#include "srsran/du/du_config.h"
 
 namespace srsran {
 
 class du_impl : public du
 {
 public:
-  du_impl();
+  du_impl(const du_config& du_cfg);
 
   void start() override;
 
   void stop() override;
 
 private:
+  srslog::basic_logger& logger;
 };
 
 } // namespace srsran

@@ -50,7 +50,7 @@ public:
                                     data_flow_uplane_uplink_data_impl_dependencies&& dependencies);
 
   // See interface for documentation.
-  void decode_type1_message(unsigned eaxc, span<const uint8_t> msg) override;
+  void decode_type1_message(unsigned eaxc, span<const uint8_t> message) override;
 
 private:
   /// Returns true if the User-Plane packet represented by the given User-Plane results and eAxC should be filtered,

@@ -28,10 +28,10 @@ data_flow_uplane_uplink_data_impl::data_flow_uplane_uplink_data_impl(
   srsran_assert(uplane_decoder, "Invalid User-Plane decoder");
 }
 
-void data_flow_uplane_uplink_data_impl::decode_type1_message(unsigned eaxc, span<const uint8_t> msg)
+void data_flow_uplane_uplink_data_impl::decode_type1_message(unsigned eaxc, span<const uint8_t> message)
 {
   uplane_message_decoder_results results;
-  if (!uplane_decoder->decode(results, msg)) {
+  if (!uplane_decoder->decode(results, message)) {
     return;
   }
 
@@ -75,6 +75,20 @@ bool data_flow_uplane_uplink_data_impl::should_uplane_packet_be_filtered(
 
   return std::any_of(
       results.sections.begin(), results.sections.end(), [&cp_context, this](const uplane_section_params& up_section) {
+        if (!up_section.is_every_rb_used) {
+          logger.debug("Dropping Open Fronthaul User-Plane packet as 'every other resource block is used' mode is not "
+                       "supported");
+
+          return true;
+        }
+
+        if (!up_section.use_current_symbol_number) {
+          logger.debug("Dropping Open Fronthaul User-Plane packet as 'increment the current symbol number and use "
+                       "that' mode is not supported");
+
+          return true;
+        }
+
         bool is_up_section_not_found_in_cp_section =
             (up_section.start_prb < cp_context.prb_start ||
              (up_section.start_prb + up_section.nof_prbs) > (cp_context.prb_start + cp_context.nof_prb));

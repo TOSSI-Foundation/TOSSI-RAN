@@ -13,7 +13,6 @@
 #include "srsran/f1u/du/f1u_config.h"
 #include "srsran/mac/mac_lc_config.h"
 #include "srsran/rlc/rlc_config.h"
-#include <cstdint>
 
 namespace srsran {
 

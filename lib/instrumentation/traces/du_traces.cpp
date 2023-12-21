@@ -10,4 +10,6 @@
 
 #include "srsran/instrumentation/traces/du_traces.h"
 
+srsran::file_event_tracer<srsran::L1_TRACE_ENABLED> srsran::l1_tracer;
+
 srsran::file_event_tracer<srsran::L2_TRACE_ENABLED> srsran::l2_tracer;

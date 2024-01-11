@@ -33,15 +33,15 @@ TEST(rx_buffer_pool, buffer_limit)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = 16;
   pool_config.nof_buffers          = 4;
-  pool_config.max_nof_codeblocks   = 4;
+  pool_config.nof_codeblocks       = 4;
   pool_config.expire_timeout_slots = 10;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Create as many buffers as the limit is set.
@@ -50,14 +50,13 @@ TEST(rx_buffer_pool, buffer_limit)
     trx_buffer_identifier buffer_id(rnti, 0);
 
     // Reserve buffer, it shall not fail.
-    buffers.emplace_back(pool->reserve(slot, buffer_id, 1));
+    buffers.emplace_back(pool->get_pool().reserve(slot, buffer_id, 1));
     ASSERT_TRUE(buffers.back().is_valid());
   }
 
   // Create one more buffer. No buffers are available. It must fail to reserve.
   trx_buffer_identifier buffer_id(static_cast<uint16_t>(pool_config.nof_buffers), 0);
-  buffers.emplace_back(pool->reserve(slot, buffer_id, 1));
-  ASSERT_TRUE(!buffers.back().is_valid());
+  ASSERT_FALSE(pool->get_pool().reserve(slot, buffer_id, 1).is_valid());
 }
 
 // Tests that the pool returns nullptr when the limit of codeblocks is reached.
@@ -67,25 +66,25 @@ TEST(rx_buffer_pool, codeblock_limit)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = 16;
   pool_config.nof_buffers          = 2;
-  pool_config.max_nof_codeblocks   = 1;
+  pool_config.nof_codeblocks       = 1;
   pool_config.expire_timeout_slots = 10;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Reserve buffer with all the codeblocks, it shall not fail.
   trx_buffer_identifier buffer_id0(0x1234, 0x3);
-  unique_rx_buffer      buffer = pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks);
+  unique_rx_buffer      buffer = pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks);
   ASSERT_TRUE(buffer.is_valid());
 
   // Create one more buffer. No codeblocks are available. It must fail to reserve.
   trx_buffer_identifier buffer_id1(0x1234, buffer_id0.get_harq() + 1);
-  ASSERT_TRUE(!pool->reserve(slot, buffer_id1, pool_config.max_nof_codeblocks).is_valid());
+  ASSERT_FALSE(pool->get_pool().reserve(slot, buffer_id1, pool_config.nof_codeblocks).is_valid());
 }
 
 // Tests that the pool frees reserved buffer.
@@ -95,20 +94,20 @@ TEST(rx_buffer_pool, buffer_free)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = 16;
   pool_config.nof_buffers          = 1;
-  pool_config.max_nof_codeblocks   = 1;
+  pool_config.nof_codeblocks       = 1;
   pool_config.expire_timeout_slots = 10;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Reserve buffer with all the codeblocks, it shall not fail.
   trx_buffer_identifier buffer_id0(0x1234, 0x3);
-  unique_rx_buffer      buffer = pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks);
+  unique_rx_buffer      buffer = pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks);
   ASSERT_TRUE(buffer.is_valid());
 
   // Extract CRCs.
@@ -124,12 +123,12 @@ TEST(rx_buffer_pool, buffer_free)
   buffer = unique_rx_buffer();
 
   // Reserve buffer with the same identifier. It shall not fail.
-  buffer = pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks);
+  buffer = pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks);
   ASSERT_TRUE(buffer.is_valid());
 
   // Reserve buffer with a different identifier. It shall fail.
   trx_buffer_identifier buffer_id1(0x1234, buffer_id0.get_harq() + 1);
-  ASSERT_TRUE(!pool->reserve(slot, buffer_id1, pool_config.max_nof_codeblocks).is_valid());
+  ASSERT_FALSE(pool->get_pool().reserve(slot, buffer_id1, pool_config.nof_codeblocks).is_valid());
 
   // Extract CRCs.
   crc = buffer->get_codeblocks_crc();
@@ -141,10 +140,10 @@ TEST(rx_buffer_pool, buffer_free)
   buffer.release();
 
   // Run slot for clearing the buffer.
-  pool->run_slot(slot);
+  pool->get_pool().run_slot(slot);
 
   // Reserve buffer with all the codeblocks, it shall not fail.
-  buffer = pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks);
+  buffer = pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks);
   ASSERT_TRUE(buffer.is_valid());
 
   // Check the CRC are all false.
@@ -160,38 +159,38 @@ TEST(rx_buffer_pool, buffer_expire)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = 16;
   pool_config.nof_buffers          = 1;
-  pool_config.max_nof_codeblocks   = 1;
+  pool_config.nof_codeblocks       = 1;
   pool_config.expire_timeout_slots = 4;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Reserve buffer with all the codeblocks, it shall not fail.
   trx_buffer_identifier buffer_id0(0x1234, 0x3);
-  ASSERT_TRUE(pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks).is_valid());
+  ASSERT_TRUE(pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks).is_valid());
 
   // Run slot and reserve the same buffer.
   slot += delay;
-  pool->run_slot(slot);
-  ASSERT_TRUE(pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks).is_valid());
+  pool->get_pool().run_slot(slot);
+  ASSERT_TRUE(pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks).is_valid());
 
   // Run for each slot until it expires.
   do {
     // Try to reserve another buffer. As there are no buffers available it shall fail.
     trx_buffer_identifier buffer_id1(0x1234, buffer_id0.get_harq() + 1);
-    ASSERT_TRUE(!pool->reserve(slot, buffer_id1, pool_config.max_nof_codeblocks).is_valid());
+    ASSERT_FALSE(pool->get_pool().reserve(slot, buffer_id1, pool_config.nof_codeblocks).is_valid());
     ++slot;
-    pool->run_slot(slot);
+    pool->get_pool().run_slot(slot);
   } while (slot.system_slot() < pool_config.expire_timeout_slots + delay);
 
   // After the first buffer expired, buffer reservation shall not fail.
   trx_buffer_identifier buffer_id2(0x1234, buffer_id0.get_harq() + 2);
-  ASSERT_TRUE(pool->reserve(slot, buffer_id2, pool_config.max_nof_codeblocks).is_valid());
+  ASSERT_TRUE(pool->get_pool().reserve(slot, buffer_id2, pool_config.nof_codeblocks).is_valid());
 }
 
 // Tests that the pool renews buffer expiration if they are locked.
@@ -203,28 +202,28 @@ TEST(rx_buffer_pool, buffer_renew_expire)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = 16;
   pool_config.nof_buffers          = 2;
-  pool_config.max_nof_codeblocks   = 1;
+  pool_config.nof_codeblocks       = 1;
   pool_config.expire_timeout_slots = expire_timeout_slots;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Reserve buffer with all the codeblocks, it shall not fail.
   trx_buffer_identifier buffer_id0(0x1234, 0x3);
-  unique_rx_buffer      buffer = pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks);
+  unique_rx_buffer      buffer = pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks);
   ASSERT_TRUE(buffer.is_valid());
 
   // Advance slots. As the buffer is locked, the expiration shall be renewed.
   slot += expire_timeout_slots;
-  pool->run_slot(slot);
+  pool->get_pool().run_slot(slot);
 
   // Try to get the same buffer. It must fail as the buffer is locked.
-  unique_rx_buffer locked_buffer = pool->reserve(slot, buffer_id0, pool_config.max_nof_codeblocks);
+  unique_rx_buffer locked_buffer = pool->get_pool().reserve(slot, buffer_id0, pool_config.nof_codeblocks);
   ASSERT_FALSE(locked_buffer.is_valid());
 
   // Unlock buffer.
@@ -234,15 +233,15 @@ TEST(rx_buffer_pool, buffer_renew_expire)
   do {
     // Try to reserve another buffer. As there are no buffers available it shall fail.
     trx_buffer_identifier buffer_id1(0x1234, buffer_id0.get_harq() + 1);
-    unique_rx_buffer      invalid_buffer = pool->reserve(slot, buffer_id1, pool_config.max_nof_codeblocks);
+    unique_rx_buffer      invalid_buffer = pool->get_pool().reserve(slot, buffer_id1, pool_config.nof_codeblocks);
     ASSERT_FALSE(invalid_buffer.is_valid());
     ++slot;
-    pool->run_slot(slot);
+    pool->get_pool().run_slot(slot);
   } while (slot.system_slot() < pool_config.expire_timeout_slots + expire_timeout_slots);
 
   // After the first buffer expired, buffer reservation shall not fail.
   trx_buffer_identifier buffer_id2(0x1234, buffer_id0.get_harq() + 2);
-  ASSERT_TRUE(pool->reserve(slot, buffer_id2, pool_config.max_nof_codeblocks).is_valid());
+  ASSERT_TRUE(pool->get_pool().reserve(slot, buffer_id2, pool_config.nof_codeblocks).is_valid());
 }
 
 // Tests that the pool renews buffer expiration if they are locked.
@@ -254,20 +253,20 @@ TEST(rx_buffer_pool, buffer_resize)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = 16;
   pool_config.nof_buffers          = 1;
-  pool_config.max_nof_codeblocks   = max_nof_codeblocks;
+  pool_config.nof_codeblocks       = max_nof_codeblocks;
   pool_config.expire_timeout_slots = 4;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Reserve buffer with max_nof_codeblocks - 1 codeblocks, it shall not fail.
   trx_buffer_identifier buffer_id0(0x1234, 0x3);
-  unique_rx_buffer      buffer = pool->reserve(slot, buffer_id0, max_nof_codeblocks);
+  unique_rx_buffer      buffer = pool->get_pool().reserve(slot, buffer_id0, max_nof_codeblocks);
   ASSERT_TRUE(buffer.is_valid());
 
   // Check the number of codeblock matches.
@@ -281,7 +280,7 @@ TEST(rx_buffer_pool, buffer_resize)
   buffer = unique_rx_buffer();
 
   // Reserve the same buffer with more codeblocks.
-  buffer = pool->reserve(slot, buffer_id0, max_nof_codeblocks - 1);
+  buffer = pool->get_pool().reserve(slot, buffer_id0, max_nof_codeblocks - 1);
 
   // Check the number of codeblock matches.
   ASSERT_EQ(buffer.get().get_nof_codeblocks(), max_nof_codeblocks - 1);
@@ -303,15 +302,15 @@ TEST(rx_buffer_pool, buffer_contents)
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = cb_size;
   pool_config.nof_buffers          = 4;
-  pool_config.max_nof_codeblocks   = pool_config.nof_buffers * nof_cb_x_buffer;
+  pool_config.nof_codeblocks       = pool_config.nof_buffers * nof_cb_x_buffer;
   pool_config.expire_timeout_slots = 10;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
   // Create as many buffers as the limit is set.
@@ -324,7 +323,7 @@ TEST(rx_buffer_pool, buffer_contents)
   // Note: two buffers with the same identifier cannot be simultaneously in scope.
   {
     // Reserve buffer, it shall not fail.
-    unique_rx_buffer rm_buffer = pool->reserve(slot, buffer_id, nof_cb_x_buffer);
+    unique_rx_buffer rm_buffer = pool->get_pool().reserve(slot, buffer_id, nof_cb_x_buffer);
     ASSERT_TRUE(rm_buffer.is_valid());
 
     // For each codeblock...
@@ -352,7 +351,7 @@ TEST(rx_buffer_pool, buffer_contents)
   }
 
   // Reserve buffer, it shall not fail.
-  unique_rx_buffer buffer = pool->reserve(slot, buffer_id, nof_cb_x_buffer);
+  unique_rx_buffer buffer = pool->get_pool().reserve(slot, buffer_id, nof_cb_x_buffer);
   ASSERT_TRUE(buffer.is_valid());
 
   // For each codeblock...
@@ -381,9 +380,74 @@ TEST(rx_buffer_pool, buffer_contents)
   }
 }
 
+// Tests buffer pool fails to reserve after stopping.
+TEST(rx_buffer_pool, reserve_after_stop)
+{
+  // Create pool configuration for the test.
+  rx_buffer_pool_config pool_config;
+  pool_config.max_codeblock_size   = 1;
+  pool_config.nof_buffers          = 4;
+  pool_config.nof_codeblocks       = pool_config.nof_buffers;
+  pool_config.expire_timeout_slots = 10;
+  pool_config.external_soft_bits   = false;
+
+  // Current slot.
+  slot_point slot(0, 0);
+
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
+  ASSERT_TRUE(pool);
+
+  // Stop the pool operation.
+  pool->stop();
+
+  // Try to reserve a buffer.
+  unique_rx_buffer buffer = pool->get_pool().reserve(slot, trx_buffer_identifier(0, 0), pool_config.nof_codeblocks);
+
+  // The buffer must be invalid.
+  ASSERT_FALSE(buffer.is_valid());
+}
+
+// Tests buffer pool waits to stop.
+TEST(rx_buffer_pool, wait_to_stop)
+{
+  // Create pool configuration for the test.
+  rx_buffer_pool_config pool_config;
+  pool_config.max_codeblock_size   = 1;
+  pool_config.nof_buffers          = 4;
+  pool_config.nof_codeblocks       = pool_config.nof_buffers;
+  pool_config.expire_timeout_slots = 10;
+  pool_config.external_soft_bits   = false;
+
+  // Current slot.
+  slot_point slot(0, 0);
+
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
+  ASSERT_TRUE(pool);
+
+  // Try to reserve a buffer.
+  unique_rx_buffer buffer = pool->get_pool().reserve(slot, trx_buffer_identifier(0, 0), pool_config.nof_codeblocks);
+
+  // Create asynchronous task for unlocking the buffer.
+  std::thread async_unlock([&buffer]() {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    buffer.unlock();
+  });
+
+  // Stop the pool operation.
+  pool->stop();
+
+  // Make sure the asynchronous thread joined.
+  async_unlock.join();
+
+  // The buffer must be invalid.
+  ASSERT_FALSE(buffer.is_valid());
+}
+
 TEST(rx_buffer_pool, concurrent)
 {
-  unsigned nof_repetitions     = 1000;
+  unsigned nof_repetitions     = 100;
   unsigned nof_release_threads = 4;
   unsigned max_nof_buffers     = 16;
   unsigned nof_cb_x_buffer     = 8;
@@ -392,27 +456,26 @@ TEST(rx_buffer_pool, concurrent)
   task_worker_pool<concurrent_queue_policy::lockfree_mpmc> release_worker_pool(
       nof_release_threads, max_nof_buffers, "release");
 
-  task_worker asynch_worker("asynch", nof_repetitions);
-
   // Create pool configuration for the test.
   rx_buffer_pool_config pool_config;
   pool_config.max_codeblock_size   = cb_size;
   pool_config.nof_buffers          = max_nof_buffers;
-  pool_config.max_nof_codeblocks   = max_nof_buffers * nof_cb_x_buffer;
+  pool_config.nof_codeblocks       = max_nof_buffers * nof_cb_x_buffer;
   pool_config.expire_timeout_slots = 10;
   pool_config.external_soft_bits   = false;
 
   // Current slot.
   slot_point slot(0, 0);
 
-  // Create Rx buffer pool.
-  std::unique_ptr<rx_buffer_pool> pool = create_rx_buffer_pool(pool_config);
+  // Create buffer pool.
+  std::unique_ptr<rx_buffer_pool_controller> pool = create_rx_buffer_pool(pool_config);
   ASSERT_TRUE(pool);
 
-  for (unsigned i_repetition = 0; i_repetition != 10; ++i_repetition) {
+  for (unsigned i_repetition = 0; i_repetition != nof_repetitions; ++i_repetition) {
     for (unsigned i_buffer = 0; i_buffer != max_nof_buffers; ++i_buffer) {
       // Reserve buffer.
-      unique_rx_buffer buffer = pool->reserve(slot, trx_buffer_identifier(0x1234, i_buffer), nof_cb_x_buffer);
+      unique_rx_buffer buffer =
+          pool->get_pool().reserve(slot, trx_buffer_identifier(0x1234, i_buffer), nof_cb_x_buffer);
 
       // The reservation should be successful for the first time.
       ASSERT_TRUE((i_repetition > 0) || buffer.is_valid());
@@ -428,19 +491,14 @@ TEST(rx_buffer_pool, concurrent)
     }
 
     // Process housekeeping asynchronously.
-    pool->run_slot(slot++);
+    pool->get_pool().run_slot(slot++);
   }
 
   // Wait for tasks to finish.
-  while (release_worker_pool.nof_pending_tasks() != 0) {
-    std::this_thread::sleep_for(std::chrono::microseconds(10));
-  }
-  while (asynch_worker.nof_pending_tasks() != 0) {
-    std::this_thread::sleep_for(std::chrono::microseconds(10));
-  }
+  release_worker_pool.wait_pending_tasks();
 
+  // Stop workers before destroying them.
   release_worker_pool.stop();
-  asynch_worker.stop();
 }
 
 int main(int argc, char** argv)

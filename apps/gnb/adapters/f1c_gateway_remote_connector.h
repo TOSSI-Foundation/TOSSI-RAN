@@ -10,7 +10,6 @@
 
 #pragma once
 
-#include "srsran/cu_cp/cu_cp_f1c_handler.h"
 #include "srsran/f1ap/du/f1c_connection_client.h"
 #include "srsran/gateways/sctp_network_gateway.h"
 
@@ -28,21 +27,5 @@ struct f1c_gateway_params {
 
 /// \brief Create an F1-C gateway connector that the DU can use to connect to the CU-CP.
 std::unique_ptr<srs_du::f1c_connection_client> create_f1c_gateway_connector(const f1c_gateway_params& params);
-
-class f1c_connection_server
-{
-public:
-  virtual ~f1c_connection_server() = default;
-
-  virtual void attach_cu_cp(srs_cu_cp::cu_cp_f1c_handler& cu_cp_du_mng_) = 0;
-};
-
-struct f1c_cu_gateway_params {
-  dlt_pcap&                           pcap;
-  io_broker&                          broker;
-  srsran::sctp_network_gateway_config sctp;
-};
-
-std::unique_ptr<f1c_connection_server> create_f1c_gateway_connector(const f1c_cu_gateway_params& params);
 
 } // namespace srsran

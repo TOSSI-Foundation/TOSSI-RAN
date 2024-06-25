@@ -10,7 +10,7 @@
 
 #pragma once
 
-#include "adapters/e1ap_adapters.h"
+// #include "adapters/e1ap_adapters.h"
 #include "adapters/gtpu_adapters.h"
 #include "adapters/gw_adapters.h"
 #include "ue_manager.h"
@@ -35,24 +35,6 @@ public:
   void stop() override;
 
   std::optional<uint16_t> get_n3_bind_port() override { return ngu_session->get_bind_port(); }
-
-  // cu_up_e1ap_interface
-  void schedule_ue_async_task(ue_index_t ue_index, async_task<void> task) override;
-
-  e1ap_message_handler& get_e1ap_message_handler() override { return *e1ap; }
-
-  e1ap_bearer_context_setup_response
-  handle_bearer_context_setup_request(const e1ap_bearer_context_setup_request& msg) override;
-
-  async_task<e1ap_bearer_context_modification_response>
-  handle_bearer_context_modification_request(const e1ap_bearer_context_modification_request& msg) override;
-
-  void handle_bearer_context_release_command(const e1ap_bearer_context_release_command& msg) override;
-
-  // cu_up_e1ap_connection_notifier
-  void on_e1ap_connection_establish() override;
-  void on_e1ap_connection_drop() override;
-  bool e1ap_is_connected() override { return e1ap_connected; }
 
 private:
   void disconnect();
@@ -84,7 +66,7 @@ private:
   // Adapters
   network_gateway_data_gtpu_demux_adapter gw_data_gtpu_demux_adapter;
   gtpu_network_gateway_adapter            gtpu_gw_adapter;
-  e1ap_cu_up_adapter                      e1ap_cu_up_ev_notifier;
+  // e1ap_cu_up_adapter                      e1ap_cu_up_ev_notifier;
 
   std::mutex mutex;
   bool       running{false};

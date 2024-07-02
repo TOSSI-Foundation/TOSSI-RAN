@@ -59,7 +59,7 @@ static void fill_gnb_appconfig_expert_execution_section(YAML::Node node, const e
     }
 
     if (config.affinities.low_priority_cpu_cfg.mask.any()) {
-      affinities_node["l2_cell_cpus"] =
+      affinities_node["low_priority_cpus"] =
           fmt::format("{:,}", span<const size_t>(config.affinities.low_priority_cpu_cfg.mask.get_cpu_ids()));
     }
     affinities_node["low_priority_pinning"] = to_string(config.affinities.low_priority_cpu_cfg.pinning_policy);

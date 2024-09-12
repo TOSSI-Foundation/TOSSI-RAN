@@ -11,6 +11,9 @@
 #pragma once
 
 namespace srsran {
+
+class du_power_controller;
+
 namespace srs_du {
 
 /// Public DU interface.
@@ -19,11 +22,8 @@ class du
 public:
   virtual ~du() = default;
 
-  /// Starts the DU.
-  virtual void start() = 0;
-
-  /// Stops the DU.
-  virtual void stop() = 0;
+  /// Returns the power controller of this DU.
+  virtual du_power_controller& get_power_controller() = 0;
 };
 
 } // namespace srs_du

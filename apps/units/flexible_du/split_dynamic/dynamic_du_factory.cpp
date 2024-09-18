@@ -10,16 +10,19 @@
 
 #include "dynamic_du_factory.h"
 #include "apps/services/e2_metric_connector_manager.h"
+#include "apps/services/worker_manager.h"
 #include "apps/units/flexible_du/du_high/du_high_commands.h"
 #include "apps/units/flexible_du/du_high/du_high_config_translators.h"
 #include "apps/units/flexible_du/du_high/du_high_wrapper_config_helper.h"
+#include "apps/units/flexible_du/du_low/du_low_config.h"
 #include "apps/units/flexible_du/du_low/du_low_config_translator.h"
 #include "apps/units/flexible_du/du_low/du_low_wrapper_config_helper.h"
 #include "apps/units/flexible_du/flexible_du_commands.h"
-#include "apps/units/flexible_du/split_7_2/ru_ofh_factories.h"
+#include "apps/units/flexible_du/split_7_2/helpers/ru_ofh_factories.h"
 #include "apps/units/flexible_du/split_8/ru_sdr_factories.h"
 #include "dynamic_du_impl.h"
 #include "dynamic_du_translators.h"
+#include "dynamic_du_unit_config.h"
 #include "srsran/du/du_wrapper.h"
 #include "srsran/du/du_wrapper_factory.h"
 #include "srsran/pcap/rlc_pcap.h"
@@ -105,8 +108,8 @@ create_radio_unit(const std::variant<ru_sdr_unit_config, ru_ofh_unit_parsed_conf
 
 /// \brief Update the Flexible DU metrics configuration with the given local DU configuration and E2 configuration.
 ///
-/// This function manages the multicell workaround for the DU high metrics. To have multicell, now one DU is
-/// instantiated per cell, so the this would create multiple consumers that does not make sense, for example stdout.
+/// This function manages the multi cell workaround for the DU high metrics. To have multi cell, now one DU is
+/// instantiated per cell, so this would create multiple consumers that does not make sense, for example stdout.
 /// With this we avoid having 2 different objects that write in the stdout.
 static void update_du_metrics(std::vector<app_services::metrics_config>& flexible_du_cfg,
                               std::vector<app_services::metrics_config>  local_du_cfg,
@@ -136,7 +139,7 @@ static void update_du_metrics(std::vector<app_services::metrics_config>& flexibl
   }
 }
 
-du_unit srsran::create_du(const dynamic_du_unit_config& dyn_du_cfg, du_unit_dependencies& dependencies)
+du_unit srsran::create_dynamic_du(const dynamic_du_unit_config& dyn_du_cfg, const du_unit_dependencies& dependencies)
 {
   du_unit du_cmd_wrapper;
 
@@ -277,9 +280,6 @@ du_unit srsran::create_du(const dynamic_du_unit_config& dyn_du_cfg, du_unit_depe
       // As the temporal configuration contains only one cell, pick the data from that cell.
       du_cfg.du_high_cfg.fapi.l2_nof_slots_ahead = fapi_cfg.l2_nof_slots_ahead;
       du_cfg.du_high_cfg.fapi.executor.emplace(dependencies.workers->fapi_exec[i]);
-    } else {
-      report_error_if_not(dependencies.workers->fapi_exec[i] == nullptr,
-                          "FAPI buffered worker created for a cell with no MAC delay configured");
     }
 
     du_insts.push_back(make_du_wrapper(du_cfg));

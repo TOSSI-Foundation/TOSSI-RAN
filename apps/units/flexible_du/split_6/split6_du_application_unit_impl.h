@@ -10,28 +10,40 @@
 
 #pragma once
 
-#include "apps/units/application_unit.h"
-#include "apps/units/flexible_du/du_unit.h"
+#include "apps/units/flexible_du/flexible_du_application_unit.h"
 #include "split6_du_unit_config.h"
 #include "split6_plugin.h"
 
 namespace srsran {
 
 /// DU Split6 application unit implementation.
-class split6_du_application_unit_impl : public application_unit
+class split6_du_application_unit_impl : public flexible_du_application_unit
 {
 public:
   // See interface for documentation.
   void on_parsing_configuration_registration(CLI::App& app) override;
 
   // See interface for documentation.
-  bool on_configuration_validation() const override;
+  void on_configuration_parameters_autoderivation(CLI::App& app) override;
+
+  // See interface for documentation.
+  bool on_configuration_validation(const os_sched_affinity_bitmask& available_cpus) const override;
 
   // See interface for documentation.
   void on_loggers_registration() override;
 
-  /// Creates the DU unit.
-  du_unit create_unit(const du_unit_dependencies& dependencies);
+  // See interface for documentation.
+  du_unit create_flexible_du_unit(const du_unit_dependencies& dependencies) override;
+
+  // See interface for documentation.
+  du_high_unit_config&       get_du_high_unit_config() override { return unit_cfg.du_high_cfg.config; }
+  const du_high_unit_config& get_du_high_unit_config() const override { return unit_cfg.du_high_cfg.config; }
+
+  // See interface for documentation.
+  void dump_config(YAML::Node& node) const override;
+
+  // See interface for documentation.
+  void fill_worker_manager_config(worker_manager_config& config) override;
 
 private:
   split6_du_unit_config          unit_cfg;

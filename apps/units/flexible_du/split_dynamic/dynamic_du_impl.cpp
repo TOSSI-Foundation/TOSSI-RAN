@@ -9,7 +9,6 @@
  */
 
 #include "dynamic_du_impl.h"
-
 #include "srsran/du/du_low/du_low.h"
 #include "srsran/du/du_low/du_low_wrapper.h"
 #include "srsran/du/du_wrapper.h"

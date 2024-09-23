@@ -19,7 +19,7 @@
 #include "apps/units/flexible_du/du_low/du_low_wrapper_config_helper.h"
 #include "apps/units/flexible_du/flexible_du_commands.h"
 #include "apps/units/flexible_du/split_7_2/helpers/ru_ofh_factories.h"
-#include "apps/units/flexible_du/split_8/ru_sdr_factories.h"
+#include "apps/units/flexible_du/split_8/helpers/ru_sdr_factories.h"
 #include "dynamic_du_impl.h"
 #include "dynamic_du_translators.h"
 #include "dynamic_du_unit_config.h"

@@ -22,7 +22,7 @@ struct o_cu_up_e2_pcap_config {
 
 /// O-RAN CU-UP E2 configuration.
 struct o_cu_up_e2_config {
-  e2_config              config;
+  e2_config              base_config;
   o_cu_up_e2_pcap_config pcaps;
 };
 

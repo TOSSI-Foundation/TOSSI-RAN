@@ -26,6 +26,9 @@ public:
   /// Gets the total number of processed codeblocks.
   uint64_t get_nof_processed_cb() const { return count; }
 
+  /// Gets the average codeblock number of iterations.
+  double get_avg_nof_iterations() const { return static_cast<double>(sum_nof_iterations) / static_cast<double>(count); }
+
   /// Gets the average codeblock size in bits.
   double get_avg_cb_size() const { return static_cast<double>(sum_cb_sz) / static_cast<double>(count); }
 

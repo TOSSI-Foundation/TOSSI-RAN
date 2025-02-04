@@ -15,7 +15,7 @@
 namespace srsran {
 namespace srs_du {
 
-/// ORAN DU low metrics collector implementation.
+/// O-RAN DU low metrics collector implementation.
 class o_du_low_metrics_collector_impl : public o_du_low_metrics_collector
 {
 public:

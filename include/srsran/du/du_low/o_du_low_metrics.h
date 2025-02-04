@@ -13,7 +13,7 @@
 namespace srsran {
 namespace srs_du {
 
-/// ORAN DU low metrics.
+/// O-RAN DU low metrics.
 struct o_du_low_metrics {};
 
 } // namespace srs_du

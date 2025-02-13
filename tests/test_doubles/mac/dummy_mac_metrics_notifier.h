@@ -11,6 +11,7 @@
 #pragma once
 
 #include "srsran/mac/mac_metrics.h"
+#include "srsran/mac/mac_metrics_notifier.h"
 
 namespace srsran {
 

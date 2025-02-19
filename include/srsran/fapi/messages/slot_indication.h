@@ -11,6 +11,7 @@
 #pragma once
 
 #include "srsran/fapi/messages/base_message.h"
+#include <chrono>
 
 namespace srsran {
 namespace fapi {
@@ -19,6 +20,8 @@ namespace fapi {
 struct slot_indication_message : public base_message {
   uint16_t sfn;
   uint16_t slot;
+  /// Vendor specific properties.
+  std::chrono::time_point<std::chrono::system_clock> time_point;
 };
 
 } // namespace fapi

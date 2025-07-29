@@ -16,7 +16,7 @@ namespace ofh {
 /// Open Fronthaul timing metrics.
 struct timing_metrics {
   unsigned nof_skipped_symbols;
-  unsigned max_nof_continuous_skipped_symbol;
+  unsigned skipped_symbols_max_burst;
 };
 
 } // namespace ofh

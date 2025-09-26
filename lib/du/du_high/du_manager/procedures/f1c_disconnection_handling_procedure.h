@@ -10,6 +10,7 @@
 
 #pragma once
 
+#include "du_proc_context_view.h"
 #include "procedure_logger.h"
 #include "srsran/srslog/logger.h"
 #include "srsran/support/async/async_task.h"
@@ -25,19 +26,12 @@ class du_manager_metrics_aggregator_impl;
 class f1c_disconnection_handling_procedure
 {
 public:
-  f1c_disconnection_handling_procedure(const du_manager_params&            params,
-                                       du_cell_manager&                    cell_mng,
-                                       du_ue_manager&                      ue_mng,
-                                       du_manager_metrics_aggregator_impl& metrics);
+  f1c_disconnection_handling_procedure(du_proc_context_view ctxt_);
 
   void operator()(coro_context<async_task<void>>& ctx);
 
 private:
-  const du_manager_params&            params;
-  du_cell_manager&                    cell_mng;
-  du_ue_manager&                      ue_mng;
-  du_manager_metrics_aggregator_impl& metrics;
-  srslog::basic_logger&               logger;
+  const du_proc_context_view          ctxt;
   du_procedure_logger                 proc_logger;
 
   unsigned i = 0;

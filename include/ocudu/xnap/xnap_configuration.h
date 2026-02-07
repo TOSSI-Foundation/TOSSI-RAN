@@ -16,7 +16,6 @@
 
 namespace ocudu::ocucp {
 
-// TODO.
 struct xnap_configuration {
   gnb_id_t                             gnb_id;
   std::vector<supported_tracking_area> tai_support_list;

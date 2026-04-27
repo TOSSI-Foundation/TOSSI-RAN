@@ -20,9 +20,19 @@ else (ENABLE_CUDA)
     list(APPEND OCUDU_PRACH_DETECTOR_SOURCES prach_detector_cuda_factory_unavailable.cpp)
 endif (ENABLE_CUDA)
 
+# cuFFTDx-fused IDFT + CUDA graph cache GPU detector, kept distinct from the ENABLE_CUDA backend above.
+if (ENABLE_DFT_GPU)
+    list(APPEND OCUDU_PRACH_DETECTOR_SOURCES prach_detector_gpu_impl.cpp)
+endif ()
+
 add_library(ocudu_prach_detector STATIC ${OCUDU_PRACH_DETECTOR_SOURCES})
 target_link_libraries(ocudu_prach_detector ocudu_ran ocuduvec)
 
 if (ENABLE_CUDA)
     target_link_libraries(ocudu_prach_detector ocudu_cuda_prach ocudu_cuda_adt)
 endif (ENABLE_CUDA)
+
+if (ENABLE_DFT_GPU)
+    target_compile_definitions(ocudu_prach_detector PRIVATE HAVE_DFT_GPU)
+    target_link_libraries(ocudu_prach_detector ocudu_hal_dft_gpu CUDA::cudart CUDA::cufft)
+endif ()

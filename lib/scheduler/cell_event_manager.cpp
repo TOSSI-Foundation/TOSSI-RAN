@@ -18,6 +18,7 @@
 #include "ocudu/adt/unique_function.h"
 #include "ocudu/support/math/math_utils.h"
 #include "ocudu/support/memory_pool/bounded_object_pool.h"
+#include <cstring>
 
 using namespace ocudu;
 
@@ -125,8 +126,12 @@ public:
   {
     active.store(false, std::memory_order_release);
 
+    // Drain pending events; execute ue_rem callbacks so schedulers release per-UE state before cell restart.
     event_t ev;
     while (pending_events.try_pop(ev)) {
+      if (ev.ev_name != nullptr && std::strcmp(ev.ev_name, "ue_rem") == 0) {
+        ev.callback();
+      }
     }
   }
 

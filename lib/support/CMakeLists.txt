@@ -34,6 +34,9 @@ set(SOURCES
         cpu_architecture_info.cpp
         pool_memory_region.cpp
         resource_usage/perf_event_powercap_reader_impl.cpp
+        fapi_split_trace.cpp
+        mac_phy_handoff_timing.cpp
+        mac_phy_latency_injector.cpp
         resource_usage/powercap_energy_reader_impl.cpp
         resource_usage/rapl_msr_energy_reader_impl.cpp
         resource_usage/power_consumption.cpp

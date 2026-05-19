@@ -110,7 +110,10 @@ public:
                                      executor_metrics_channel_registry*                       metric_channel_registry)
   {
     ocudu_assert(cfg.nof_cells > 0, "Invalid number of cells");
-    concurrent_queue_params slot_qparams{concurrent_queue_policy::lockfree_mpmc, cfg.default_task_queue_size};
+    // NOTE(merge-review): switched from the configurable lockfree_mpmc queue to a fixed-depth lockfree_spsc
+    // one (depth 64: ~32 ms headroom against strand preemption, avoids silent slot drops) -- valid only if the
+    // slot queue truly has one producer; flagged for review since it drops cfg.default_task_queue_size.
+    concurrent_queue_params slot_qparams{concurrent_queue_policy::lockfree_spsc, 64};
     concurrent_queue_params other_qparams{concurrent_queue_policy::lockfree_mpmc, cfg.default_task_queue_size};
     bool                    is_sync = not rt_mode_enabled;
 

@@ -137,6 +137,7 @@ struct rach_config_common {
   std::vector<ra_prioritization_slice_info> ra_prio_slice_info_list;
   /// 2-step RACH configuration (Rel-16). Present only when 2-step RACH is enabled.
   std::optional<rach_config_common_two_step> two_step_rach_cfg;
+  float detection_threshold_margin = 1.0F;
 
   bool operator==(const rach_config_common& other) const
   {

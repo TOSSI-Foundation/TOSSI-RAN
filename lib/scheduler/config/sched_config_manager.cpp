@@ -14,6 +14,7 @@ using namespace ocudu;
 /// when flush_ues_to_rem is called. This value is low enough to minimize latencies during UE creation.
 static constexpr unsigned DEFAULT_FLUSH_REM_UES = 3;
 
+
 ue_config_update_event::ue_config_update_event(du_ue_index_t                     ue_index_,
                                                sched_config_manager&             parent_,
                                                std::unique_ptr<ue_configuration> next_cfg,
@@ -270,6 +271,7 @@ void sched_config_manager::handle_ue_config_complete(du_ue_index_t ue_index, std
 {
   if (next_cfg != nullptr) {
     // Creation/Reconfig succeeded.
+
 
     // Stores new UE config and deletes old config.
     ue_cfg_list[ue_index].swap(next_cfg);

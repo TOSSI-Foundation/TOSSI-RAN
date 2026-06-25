@@ -16,11 +16,31 @@
 #include "ue_context/ue_cell_repository.h"
 #include "ocudu/adt/mpmc_queue.h"
 #include "ocudu/adt/unique_function.h"
+#include "ocudu/ran/logical_channel/lcid.h"
+#include "ocudu/ran/s_nssai.h"
 #include "ocudu/support/math/math_utils.h"
 #include "ocudu/support/memory_pool/bounded_object_pool.h"
 #include <cstring>
 
 using namespace ocudu;
+
+namespace {
+
+// Extract the UE data-plane S-NSSAI (slice) from its dedicated config, for per-slice metrics.
+// Prefers the first DRB's slice; falls back to the last logical channel seen.
+s_nssai_t extract_ue_snssai(const ue_configuration& cfg)
+{
+  s_nssai_t res{};
+  for (const auto& lc : *cfg.logical_channels()) {
+    if (not is_srb(lc->lcid)) {
+      return lc->rrm_policy.s_nssai;
+    }
+    res = lc->rrm_policy.s_nssai;
+  }
+  return res;
+}
+
+} // namespace
 
 /// \brief Queue of the events pending to be processed by a cell, and pools of their payloads.
 ///
@@ -536,10 +556,12 @@ void cell_event_manager::handle_ue_creation(ue_config_update_event ev)
     const du_ue_index_t ue_index = ev.get_ue_index();
     const rnti_t        crnti    = ev.next_config().crnti;
     const pci_t         pci      = ev.next_config().pcell_common_cfg().params.pci;
+    const s_nssai_t snssai = extract_ue_snssai(ev.next_config());
     if (ue_ev_handler.handle_ue_creation(std::move(ev))) {
       // Trace/log event.
       ev_logger.enqueue(scheduler_event_logger::ue_creation_event{ue_index, crnti, cell_cfg.cell_index});
       metrics.handle_ue_creation(ue_index, crnti, pci);
+      metrics.handle_ue_slice_update(ue_index, snssai);
     }
   });
 }
@@ -549,10 +571,12 @@ void cell_event_manager::handle_ue_reconfiguration(ue_config_update_event ev)
   dispatcher->push("UE reconfiguration", [this, ev = std::move(ev)]() mutable {
     const du_ue_index_t ue_index = ev.get_ue_index();
     const rnti_t        crnti    = ev.next_config().crnti;
+    const s_nssai_t snssai = extract_ue_snssai(ev.next_config());
     if (ue_ev_handler.handle_ue_reconfiguration(std::move(ev))) {
       // Trace/log event.
       ev_logger.enqueue(scheduler_event_logger::ue_reconf_event{ue_index, crnti});
       metrics.handle_ue_reconfiguration(ue_index);
+      metrics.handle_ue_slice_update(ue_index, snssai);
     }
   });
 }

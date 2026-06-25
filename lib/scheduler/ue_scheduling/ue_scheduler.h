@@ -8,8 +8,10 @@
 #include "../pucch_scheduling/pucch_allocator.h"
 #include "../srs/srs_allocator.h"
 #include "../uci_scheduling/uci_allocator.h"
+#include "ocudu/scheduler/scheduler_configurator.h"
 #include "ocudu/scheduler/scheduler_dl_buffer_state_indication_handler.h"
 #include "ocudu/scheduler/scheduler_feedback_handler.h"
+#include "ocudu/scheduler/scheduler_metrics.h"
 #include "ocudu/scheduler/scheduler_positioning_handler.h"
 #include "ocudu/scheduler/scheduler_slot_handler.h"
 
@@ -68,6 +70,8 @@ public:
 
   /// Called when cell is deactivated.
   virtual void stop() = 0;
+
+  virtual void collect_slice_metrics(std::vector<scheduler_slice_metrics>& out) const = 0;
 };
 
 /// Interface of data scheduler that is used to allocate UE DL and UL grants in a given slot

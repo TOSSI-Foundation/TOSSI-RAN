@@ -582,6 +582,13 @@ static std::map<nr_cell_identity, ocucp::cell_meas_config> ge_cell_meas_config(c
     }
 
     std::vector<ocucp::neighbor_cell_meas_config> ncells;
+
+    // TS 23.003; TS 23.501
+    std::vector<s_nssai_t> supported_slices;
+    for (const auto& slice : app_cfg_item.supported_slices) {
+      supported_slices.push_back(s_nssai_t{slice_service_type{slice.sst}, slice_differentiator::create(slice.sd).value()});
+    }
+
     for (const auto& ncell : app_cfg_item.ncells) {
       ocucp::neighbor_cell_meas_config ncell_meas_cfg;
       ncell_meas_cfg.nci = nr_cell_identity::create(ncell.nr_cell_id).value();
@@ -605,7 +612,8 @@ static std::map<nr_cell_identity, ocucp::cell_meas_config> ge_cell_meas_config(c
                 .band              = app_cfg_item.band,
                 .ssb_mtc           = generate_rrc_ssb_mtc(app_cfg_item),
                 .ssb_arfcn         = app_cfg_item.ssb_arfcn,
-                .ssb_scs           = generate_ssb_subcarrier_spacing(app_cfg_item)},
+                .ssb_scs           = generate_ssb_subcarrier_spacing(app_cfg_item),
+                .supported_slices  = supported_slices},
         .periodic_report_cfg_id = generate_ssb_report_cfg_id(app_cfg_item),
         .ncells                 = ncells};
   }

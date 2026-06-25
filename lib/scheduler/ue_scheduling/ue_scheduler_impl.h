@@ -76,6 +76,11 @@ private:
     void start() override { parent.do_start_cell(cell_res_alloc->cfg.cell_index); }
 
     void stop() override { parent.do_stop_cell(cell_res_alloc->cfg.cell_index); }
+
+    void collect_slice_metrics(std::vector<scheduler_slice_metrics>& out) const override
+    {
+      slice_sched.collect_slice_metrics(out);
+    }
   };
   const scheduler_ue_expert_config& expert_cfg;
   ocudulog::basic_logger&           logger;

@@ -1702,6 +1702,31 @@ struct du_high_unit_rlc_config {
   std::size_t srb_tx_window_seg_pool_size = 2048;
 };
 
+/// ML-based UL MCS link-adaptation configuration.
+struct du_high_unit_ml_mcs_config {
+  struct inference_config {
+    bool        enabled = false;
+    float       bler_target = 0.10f;
+    std::string model_path;
+  };
+  struct dataset_logging_config {
+    bool        enabled = false;
+    std::string output_dir = "ml/datasets";
+    std::string scenario = "default";
+  };
+  struct online_training_config {
+    bool        enabled = false;
+    unsigned    interval_min = 15;
+    unsigned    min_rows = 20000;
+    unsigned    val_window = 10000;
+    float       floor_bler = 0.30f;
+    std::string revert_flag;
+  };
+  inference_config        inference;
+  dataset_logging_config  dataset_logging;
+  online_training_config  online_training;
+};
+
 /// DU high configuration.
 struct du_high_unit_config {
   bool warn_on_drop = false;
@@ -1732,6 +1757,8 @@ struct du_high_unit_config {
   /// SRB configuration. A list of per-SRB entries keyed internally by their srb_id field; converted to the
   /// srb_id-keyed form during translation.
   std::vector<du_high_unit_srb_config> srb_cfg;
+  /// ML-based UL MCS link-adaptation configuration.
+  du_high_unit_ml_mcs_config ml_mcs;
   /// Globally-defined satellites, referenced by satellite_idx in per-cell NTN configs.
   std::vector<ntn_satellite_config> ntn_satellites;
   /// RLC configuration.

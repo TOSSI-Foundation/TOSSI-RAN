@@ -64,6 +64,9 @@ struct du_cell_config {
   std::optional<trp_position_direct_accuracy_t> trp_geo_coordinates;
 
   bool strict_slice_admission = false;
+
+  // TS 38.473 §8.3.5
+  bool bsr_ml_actuation_enabled = false;
 };
 
 } // namespace odu

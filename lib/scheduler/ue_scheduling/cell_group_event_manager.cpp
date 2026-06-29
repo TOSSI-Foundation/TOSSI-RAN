@@ -6,6 +6,7 @@
 #include "../cell/resource_grid.h"
 #include "../common_scheduling/ra_ue_repository.h"
 #include "../config/sched_config_manager.h"
+#include "../logging/bsr_ml_dataset_logger.h"
 #include "../srs/srs_scheduler.h"
 #include "../uci_scheduling/uci_indication_selector.h"
 #include "../uci_scheduling/uci_scheduler_impl.h"
@@ -157,6 +158,8 @@ bool cell_group_event_handler_impl::handle_ue_deletion(ue_config_delete_event ev
   // Schedule removal of UE from slice scheduler.
   slice_sched.rem_ue(ue_idx);
 
+  bsr_ml_dataset::remove_ue(static_cast<uint16_t>(ue_idx));
+
   // Schedule UE removal from repository.
   ue_db.schedule_ue_rem(std::move(ev));
 
@@ -212,6 +215,63 @@ bool cell_group_event_handler_impl::handle_ul_bsr_indication(const ul_bsr_indica
   if (u.get_pcell().is_in_fallback_mode()) {
     // Signal SRB fallback scheduler with the new SRB0/SRB1 buffer state.
     fallback_sched.handle_ul_bsr_indication(bsr_ind.ue_index, bsr_ind);
+  }
+
+  if (bsr_ml_dataset::is_enabled()) {
+    const auto& cs  = u.get_pcell().channel_state_manager();
+    const auto& csi = cs.get_latest_csi_report();
+
+    bsr_ml_dataset::bsr_sample s{};
+    s.slot          = bsr_ind.slot_rx.system_slot();
+    s.sfn           = static_cast<uint16_t>(bsr_ind.slot_rx.sfn());
+    s.subframe      = static_cast<uint8_t>(bsr_ind.slot_rx.subframe_index());
+    s.slot_in_frame = static_cast<uint8_t>(bsr_ind.slot_rx.slot_index());
+    s.numerology    = static_cast<uint8_t>(bsr_ind.slot_rx.numerology());
+    s.rnti          = static_cast<uint16_t>(bsr_ind.crnti);
+    s.ue_index      = static_cast<uint16_t>(bsr_ind.ue_index);
+    s.bsr_format    = static_cast<uint8_t>(bsr_ind.type);
+
+    for (const auto& lcg : bsr_ind.reported_lcgs) {
+      const unsigned id = static_cast<unsigned>(lcg.lcg_id);
+      switch (id) {
+        case 0: s.lcg0_bytes = lcg.nof_bytes; break;
+        case 1: s.lcg1_bytes = lcg.nof_bytes; break;
+        case 2: s.lcg2_bytes = lcg.nof_bytes; break;
+        case 3: s.lcg3_bytes = lcg.nof_bytes; break;
+        default: break;
+      }
+      s.bsr_total_bytes += lcg.nof_bytes;
+    }
+
+    // TS 38.321 §5.4.5
+    const uint32_t lcg_bytes_for_classify[4] = {s.lcg0_bytes, s.lcg1_bytes, s.lcg2_bytes, s.lcg3_bytes};
+    bsr_ml_dataset::classify_bsr_trigger(s.ue_index,
+                                         s.slot,
+                                         s.numerology,
+                                         s.bsr_format,
+                                         lcg_bytes_for_classify,
+                                         s.trigger_type,
+                                         s.has_interarrival,
+                                         s.interarrival_slots,
+                                         s.has_predicted_periodicity,
+                                         s.predicted_interarrival_slots,
+                                         s.predicted_periodicity_subframes);
+
+    s.wideband_cqi = static_cast<uint8_t>(cs.get_wideband_cqi().value());
+    s.dl_ri        = (csi.has_value() && csi->ri.has_value()) ? static_cast<uint8_t>(csi->ri->value())
+                                                               : static_cast<uint8_t>(0);
+    s.ul_ri            = static_cast<uint8_t>(cs.get_nof_ul_layers());
+    s.pusch_snr_db     = cs.get_pusch_snr();
+    s.pusch_avg_sinr_db = cs.get_pusch_average_sinr();
+    s.pending_ul_bytes = static_cast<uint32_t>(u.pending_ul_newtx_bytes().value());
+
+    // NOTE(merge-review): dl_brate_kbps/ul_brate_kbps/ul_tb_bytes/nof_ul_grants/sr_count are left at their
+    // struct defaults (0). Populating them means reading cell_metrics_handler's cached per-UE counters, but
+    // that handler isn't reachable from here after upstream's event-manager split (cell_group_event_handler_impl
+    // has no metrics reference; only cell_event_manager, the caller, does). Threading it through would mean
+    // changing cell_group_event_manager/cell_group_event_handler_impl's constructors; left as a follow-up since
+    // this is an opt-in dataset-logging feature and the rest of the sample (BSR/channel-state columns) is intact.
+    bsr_ml_dataset::log_bsr_sample(s);
   }
 
   return true;

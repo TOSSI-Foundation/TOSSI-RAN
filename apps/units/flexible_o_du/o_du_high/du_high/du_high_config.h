@@ -1702,6 +1702,26 @@ struct du_high_unit_rlc_config {
   std::size_t srb_tx_window_seg_pool_size = 2048;
 };
 
+struct du_high_unit_bsr_ml_config {
+  // TS 38.321 clause 5.4.5, TS 38.331
+  struct inference_config {
+    bool        enabled = false;
+    std::string model_path;
+  };
+  // TS 38.473 §8.3.5
+  struct actuation_config {
+    bool enabled = false;
+  };
+  struct dataset_logging_config {
+    bool        enabled    = false;
+    std::string output_dir = "ml/datasets";
+    std::string scenario   = "default";
+  };
+  inference_config       inference;
+  actuation_config       actuation;
+  dataset_logging_config dataset_logging;
+};
+
 /// ML-based UL MCS link-adaptation configuration.
 struct du_high_unit_ml_mcs_config {
   struct inference_config {
@@ -1759,6 +1779,7 @@ struct du_high_unit_config {
   std::vector<du_high_unit_srb_config> srb_cfg;
   /// ML-based UL MCS link-adaptation configuration.
   du_high_unit_ml_mcs_config ml_mcs;
+  du_high_unit_bsr_ml_config bsr_ml;
   /// Globally-defined satellites, referenced by satellite_idx in per-cell NTN configs.
   std::vector<ntn_satellite_config> ntn_satellites;
   /// RLC configuration.

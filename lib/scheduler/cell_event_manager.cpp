@@ -9,6 +9,7 @@
 #include "common_scheduling/ra_ue_repository.h"
 #include "common_scheduling/si_scheduler.h"
 #include "config/cell_configuration.h"
+#include "logging/bsr_ml_dataset_logger.h"
 #include "logging/cell_metrics_handler.h"
 #include "logging/scheduler_event_logger.h"
 #include "srs/srs_scheduler.h"
@@ -519,6 +520,14 @@ void cell_event_manager::handle_ue_crc(slot_point sl_rx, const ul_crc_pdu_indica
   if (crc.tb_crc_success and crc.time_advance_offset.has_value() and crc.ul_sinr_dB.has_value()) {
     ue_ev_handler.handle_ul_n_ta_update(
         ue_cc->ue_index, ue_cc->cfg().tag_id(), crc.time_advance_offset.value(), crc.ul_sinr_dB.value());
+  }
+
+  // TS 38.314 §4.2.1.2.2
+  if (bsr_ml_dataset::is_enabled() and crc.tb_crc_success) {
+    bsr_ml_dataset::record_ul_crc_success(static_cast<uint16_t>(crc.ue_index),
+                                          static_cast<uint8_t>(crc.harq_id),
+                                          sl_rx.system_slot(),
+                                          static_cast<uint8_t>(sl_rx.numerology()));
   }
 
   // Log event.

@@ -16,6 +16,9 @@
 #include "ocudu/du/du_high/du_manager/du_manager_params.h"
 #include "ocudu/ntn/ntn_configuration_manager.h"
 #include "ocudu/rlc/rlc_window_seg_pool_factory.h"
+#include <chrono>
+#include <condition_variable>
+#include <unordered_map>
 
 namespace ocudu {
 namespace odu {
@@ -88,6 +91,9 @@ public:
   ocudu_ntn::ntn_configuration_manager* get_ntn_configuration_manager() override { return ntn_config_manager.get(); }
 
 private:
+  // TS 38.473 §8.3.5
+  void handle_bsr_periodicity_recommendation(du_ue_index_t ue_index, unsigned recommended_sf);
+
   // DU manager configuration that will be visible to all running procedures
   du_manager_params       params;
   ocudulog::basic_logger& logger;
@@ -111,6 +117,12 @@ private:
   ///
   /// Declared before the controller, which stops it as part of the DU stop and must therefore outlive it.
   std::unique_ptr<ocudu_ntn::ntn_configuration_manager> ntn_config_manager;
+
+  struct bsr_actuation_state {
+    unsigned                              applied_sf = 0;
+    std::chrono::steady_clock::time_point last_tp{};
+  };
+  std::unordered_map<du_ue_index_t, bsr_actuation_state> bsr_actuation_states;
 
   /// Handle to control the start and stop of the DU activity.
   du_manager_controller_impl controller;

@@ -7,6 +7,7 @@
 #include "../ue_manager/ue_manager_impl.h"
 #include "ocudu/adt/span.h"
 #include "ocudu/cu_cp/cell_meas_manager_config.h"
+#include "ocudu/cu_cp/cu_cp_metrics_notifier.h"
 #include "ocudu/ran/cu_cp_types.h"
 #include "ocudu/ran/meas_types.h"
 #include "ocudu/ran/plmn_identity.h"
@@ -35,8 +36,16 @@ struct cell_meas_manager_dependencies {
   ocudulog::basic_logger&              logger;
 };
 
+class cell_meas_metrics_handler
+{
+public:
+  virtual ~cell_meas_metrics_handler() = default;
+
+  virtual std::vector<cu_cp_metrics_report::cell_meas_metrics> handle_cell_meas_metrics_report_request() const = 0;
+};
+
 /// Basic cell manager implementation
-class cell_meas_manager
+class cell_meas_manager : public cell_meas_metrics_handler
 {
 public:
   cell_meas_manager(const cell_meas_manager_config& cfg_, const cell_meas_manager_dependencies& dependencies);
@@ -95,6 +104,8 @@ public:
   /// \return True if the cell exists and the periodic report was updated.
   bool set_periodic_report_config(nr_cell_identity nci, std::optional<report_cfg_id_t> report_cfg_id);
 
+  std::vector<cu_cp_metrics_report::cell_meas_metrics> handle_cell_meas_metrics_report_request() const override;
+
   expected<std::pair<unsigned, nr_cell_identity>> find_neighbour_nci(pci_t pci);
 
 private:
@@ -122,6 +133,8 @@ private:
       ssb_freq_to_meas_object; // unique measurement objects, indexed by SSB frequency.
   std::unordered_map<ssb_frequency_t, std::vector<nr_cell_identity>> ssb_freq_to_ncis;
   std::map<nr_cell_identity, serving_cell_meas_config>               nci_to_serving_cell_meas_config;
+
+  std::map<cu_cp_ue_index_t, cu_cp_metrics_report::cell_meas_metrics> latest_meas_reports;
 
   ocudulog::basic_logger& logger;
 };

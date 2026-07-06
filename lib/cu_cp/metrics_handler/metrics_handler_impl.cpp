@@ -18,6 +18,7 @@ metrics_handler_impl::metrics_handler_impl(const metrics_handler_impl_dependenci
   du_handler(dependencies.du_handler),
   ngap_handler(dependencies.ngap_handler),
   mobility_handler(dependencies.mobility_handler),
+  meas_handler(dependencies.meas_handler),
   logger(dependencies.logger)
 {
 }
@@ -79,10 +80,11 @@ cu_cp_metrics_report metrics_handler_impl::create_report() const
 {
   cu_cp_metrics_report report;
 
-  report.ues      = ue_handler.handle_ue_metrics_report_request();
-  report.dus      = du_handler.handle_du_metrics_report_request();
-  report.ngaps    = ngap_handler.handle_ngap_metrics_report_request();
-  report.mobility = mobility_handler.handle_mobility_metrics_report_request();
+  report.ues          = ue_handler.handle_ue_metrics_report_request();
+  report.dus          = du_handler.handle_du_metrics_report_request();
+  report.ngaps        = ngap_handler.handle_ngap_metrics_report_request();
+  report.mobility     = mobility_handler.handle_mobility_metrics_report_request();
+  report.meas_reports = meas_handler.handle_cell_meas_metrics_report_request();
 
   // TODO: Get metrics of connected CU-CP/AMF nodes.
 

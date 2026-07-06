@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "../cell_meas_manager/cell_meas_manager_impl.h"
 #include "../du_processor/du_metrics_handler.h"
 #include "../mobility_manager/mobility_manager_impl.h"
 #include "../ngap_repository.h"
@@ -23,6 +24,7 @@ struct metrics_handler_impl_dependencies {
   du_repository_metrics_handler&    du_handler;
   ngap_repository_metrics_handler&  ngap_handler;
   mobility_manager_metrics_handler& mobility_handler;
+  cell_meas_metrics_handler&        meas_handler;
   ocudulog::basic_logger&           logger;
 };
 
@@ -56,6 +58,7 @@ private:
   du_repository_metrics_handler&    du_handler;
   ngap_repository_metrics_handler&  ngap_handler;
   mobility_manager_metrics_handler& mobility_handler;
+  cell_meas_metrics_handler&        meas_handler;
   ocudulog::basic_logger&           logger;
 
   // Member variables to manage pool of sessions.

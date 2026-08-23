@@ -903,7 +903,7 @@ void cell_event_manager::handle_harq_ind(ue_cell&                             ue
 void cell_event_manager::handle_csi(ue_cell& ue_cc, slot_point sl_rx, const csi_report_data& csi_rep)
 {
   // Forward CSI bits to UE.
-  ue_cc.handle_csi_report(csi_rep);
+  ue_cc.handle_csi_report(sl_rx, csi_rep);
 
   // Log event.
   csi_report_event event{ue_cc.ue_index, ue_cc.rnti(), sl_rx, csi_rep};

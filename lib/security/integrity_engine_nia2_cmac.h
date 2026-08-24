@@ -4,14 +4,19 @@
 
 #pragma once
 
-#include "mbedtls/cipher.h"
-#include "mbedtls/cmac.h" // Nested include of MBEDTLS_CMAC_C from either config.h (v2) or mbedtls_config.h (v3)
+#include "mbedtls/version.h"
 #include "ocudu/security/integrity_engine.h"
 #include "ocudu/security/security.h"
+
+#if MBEDTLS_VERSION_NUMBER <= 0x04000000
+#include "mbedtls/cipher.h"
+#include "mbedtls/cmac.h" // Nested include of MBEDTLS_CMAC_C from either config.h (v2) or mbedtls_config.h (v3)
+#endif
 
 namespace ocudu {
 namespace security {
 
+#if MBEDTLS_VERSION_NUMBER <= 0x04000000
 #ifdef MBEDTLS_CMAC_C
 
 class integrity_engine_nia2_cmac final : public integrity_engine
@@ -41,6 +46,7 @@ private:
 };
 
 #endif // MBEDTLS_CMAC_C
+#endif
 
 } // namespace security
 } // namespace ocudu

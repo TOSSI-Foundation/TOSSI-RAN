@@ -17,6 +17,7 @@ endif (ENABLE_SCHEDTRACE)
 set(SOURCES
         pdcch_scheduling/pdcch_resource_allocator_impl.cpp
         pdcch_scheduling/pdcch_slot_resource_allocator.cpp
+        policy/scheduler_attention_ml.cpp
         policy/scheduler_policy_factory.cpp
         policy/scheduler_time_rr.cpp
         policy/scheduler_time_qos.cpp

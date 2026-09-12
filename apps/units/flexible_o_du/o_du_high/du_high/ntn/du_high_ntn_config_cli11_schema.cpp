@@ -223,6 +223,12 @@ static void configure_cli11_ntn_args(CLI::App&                             app,
              "Whether a triggered Timing Advance Report may issue a Scheduling Request")
       ->capture_default_str();
 
+  app.add_option("--emulate_doppler",
+                 serv_cell_ntn_config.emulate_doppler,
+                 "Impose the service-link Doppler on the carrier of an emulated NTN channel. Only correct when "
+                 "the UE compensates it (OAI: --cont-fo-comp), so enable both together or neither")
+      ->capture_default_str();
+
   // Broadcast Ephemeris Info type in SIB19.
   add_option(app,
              "--use_state_vector",

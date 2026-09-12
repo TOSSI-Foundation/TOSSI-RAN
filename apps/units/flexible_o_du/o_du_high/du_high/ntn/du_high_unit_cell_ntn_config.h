@@ -114,6 +114,8 @@ struct du_high_unit_ntn_serving_cell_config {
   /// Lets a triggered Timing Advance Report raise a Scheduling Request when no UL grant is available
   /// (\c timingAdvanceSR). Requires the UE to support sr-TriggeredBy-TA-Report-r17.
   bool ta_report_sr_enabled = false;
+  /// Drives the rfsimulator NTN channel's emulated Doppler shift from the propagated satellite geometry.
+  bool emulate_doppler = false;
   /// Moving reference location for NTN Earth-moving cell (R18).
   std::optional<geodetic_coordinates_t> moving_ref_location;
   /// Satellite switch with resynchronization parameters (R18).

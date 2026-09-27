@@ -43,12 +43,8 @@ void ran_slice_instance::slot_indication(slot_point slot_tx)
   pdsch_slot_to_clear = 0;
 
   // Recompute rate of UL allocation for slice and clear PUSCH RB count in previous slot.
-<<<<<<< HEAD
-  auto& pusch_slot_to_clear = pusch_rb_count_per_slot[(slot_tx + min_k2 - 1).count() % pusch_rb_count_per_slot.size()];
-=======
   auto& pusch_slot_to_clear = pusch_rb_count_per_slot[(slot_tx + min_k2 - 1 + cell_cfg->ntn_cs_koffset).to_uint() %
                                                       pusch_rb_count_per_slot.size()];
->>>>>>> 9a2d0f7ecb (scheduler: keep SRB uplink grants and slice PUSCH accounting working under an NTN k_offset)
   avg_pusch_rbs_per_slot += exp_avg_coeff * (pusch_slot_to_clear - avg_pusch_rbs_per_slot);
   pusch_slot_to_clear = 0;
 

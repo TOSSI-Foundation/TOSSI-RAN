@@ -7,6 +7,7 @@
 #include "../common_scheduling/ra_ue_repository.h"
 #include "../config/sched_config_manager.h"
 #include "../logging/bsr_ml_dataset_logger.h"
+#include "../logging/csi_ml_dataset_logger.h"
 #include "../srs/srs_scheduler.h"
 #include "../uci_scheduling/uci_indication_selector.h"
 #include "../uci_scheduling/uci_scheduler_impl.h"
@@ -159,6 +160,7 @@ bool cell_group_event_handler_impl::handle_ue_deletion(ue_config_delete_event ev
   slice_sched.rem_ue(ue_idx);
 
   bsr_ml_dataset::remove_ue(static_cast<uint16_t>(ue_idx));
+  csi_ml_dataset::remove_ue(static_cast<uint16_t>(ue_idx));
 
   // Schedule UE removal from repository.
   ue_db.schedule_ue_rem(std::move(ev));

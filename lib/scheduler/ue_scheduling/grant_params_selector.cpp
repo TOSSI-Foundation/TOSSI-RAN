@@ -4,6 +4,7 @@
 
 #include "grant_params_selector.h"
 #include "../config/time_domain_mapper.h"
+#include "../slicing/ran_slice_id.h"
 #include "../slicing/slice_ue_repository.h"
 #include "../support/csi_report_helpers.h"
 #include "../support/dmrs_helpers.h"
@@ -13,6 +14,9 @@
 #include "ocudu/ran/sch/tbs_calculator.h"
 #include "ocudu/ran/transform_precoding/transform_precoding_helpers.h"
 #include "ocudu/scheduler/support/rb_helper.h"
+#include "ocudu/ocudulog/ocudulog.h"
+#include <array>
+#include <atomic>
 #include <utility>
 #include <variant>
 
@@ -200,6 +204,36 @@ compute_retx_nof_rbs_mcs(const pdsch_config_params&                  pdsch_cfg,
   return std::nullopt;
 }
 
+// TS 38.214 Table 5.1.2.1-1
+static bool slice_prefers_short_pdsch(const slice_ue& u, const cell_configuration& cell_cfg)
+{
+  const ran_slice_id_t slice_id = u.ran_slice_id();
+  if (slice_id == SRB_RAN_SLICE_ID or slice_id == DEFAULT_DRB_RAN_SLICE_ID) {
+    return false;
+  }
+  const auto idx = static_cast<size_t>(slice_id.value()) - 2;
+  if (idx >= cell_cfg.rrm_policy_members.size()) {
+    return false;
+  }
+  return cell_cfg.rrm_policy_members[idx].prefer_short_pdsch;
+}
+
+static void log_type_b_pdsch_selected_once(ran_slice_id_t slice_id, rnti_t crnti, uint8_t nof_symbols)
+{
+  static std::array<std::atomic<bool>, 256> logged{};
+  const size_t                              idx = slice_id.value();
+  if (logged[idx].exchange(true, std::memory_order_relaxed)) {
+    return;
+  }
+  ocudulog::fetch_basic_logger("SCHED").info(
+      "slice={}: rnti={}: Selected mapping type B (mini-slot, TS38.214 Table 5.1.2.1-1) PDSCH row with L={} "
+      "symbols for a latency-sensitive slice. This message is logged once per slice to confirm the feature is "
+      "active; it is not repeated for subsequent grants.",
+      slice_id.value(),
+      crnti,
+      nof_symbols);
+}
+
 static std::optional<dl_sched_context> get_dl_sched_context(const slice_ue&               u,
                                                             slot_point                    pdcch_slot,
                                                             slot_point                    pdsch_slot,
@@ -257,37 +291,75 @@ static std::optional<dl_sched_context> get_dl_sched_context(const slice_ue&     
   // \c nof_repetitions is set, only the TDRA row carrying that repetitionNumber-r16 is eligible; when unset, only
   // single-transmission rows. Among eligible rows the longest allocation wins.
   const dl_time_domain_mapper& dl_td_mapper = ss.bwp->dl.td_mapper();
+  const dci_dl_format          dci_format   = ss.get_dl_dci_format();
+
+  auto row_is_eligible = [&](const pdsch_time_domain_resource_allocation& pdsch_td_res) {
+    // Consider only rows matching the requested repetition count (nullopt = single transmission).
+    if (pdsch_td_res.rep_number != nof_repetitions) {
+      return false;
+    }
+    // Check whether k0 matches the chosen PDSCH slot.
+    if (pdcch_slot + pdsch_td_res.k0 != pdsch_slot) {
+      return false;
+    }
+    // In case of HARQ retxs, skip (i) candidates where the number of symbols differs from the original grant and
+    // (ii) candidates where the total number of symbols (PDCCH + PDSCH) doesn't match the available number of DL
+    // symbols. Without this second condition, it would still be possible to allocate a retx (whose original TX was
+    // in a special slot) in a full DL slot, as long there is a candidate for it.
+    if (h_dl != nullptr and (h_dl->get_grant_params().nof_symbols != pdsch_td_res.symbols.length() or
+                             ss.coreset->cfg().duration() + pdsch_td_res.symbols.length() != slot_nof_symbols)) {
+      return false;
+    }
+    return true;
+  };
+
+  auto build_ctxt_for_row =
+      [&](unsigned pdsch_td_index,
+          const pdsch_time_domain_resource_allocation& pdsch_td_res) -> std::optional<dl_sched_context> {
+    // Compute recommended number of layers, MCS and PRBs.
+    unsigned                          nof_layers;
+    std::optional<mcs_prbs_selection> mcs_prbs_sel;
+    if (h_dl == nullptr) {
+      // NewTx Case.
+      nof_layers = ue_cc.channel_state_manager().get_nof_dl_layers();
+      if (nof_repetitions.has_value()) {
+        // TS 38.214 limits PDSCH repetition Type A to at most 2 layers.
+        nof_layers = std::min(nof_layers, 2U);
+      }
+      const pdsch_config_params& pdsch_cfg = ss.get_pdsch_config(pdsch_td_index, nof_layers);
+      mcs_prbs_sel = compute_newtx_required_mcs_and_prbs(pdsch_cfg, ue_cc, pending_bytes, nof_rb_lims);
+    } else {
+      // ReTx Case.
+      const auto& prev_params               = h_dl->get_grant_params();
+      nof_layers                            = prev_params.nof_layers;
+      const pdsch_config_params& pdsch_cfg = ss.get_pdsch_config(pdsch_td_index, nof_layers);
+      mcs_prbs_sel                          = compute_retx_nof_rbs_mcs(pdsch_cfg, prev_params, nof_rb_lims);
+    }
+    if (not mcs_prbs_sel.has_value()) {
+      return std::nullopt;
+    }
+
+    dl_sched_context ctxt;
+    ctxt.ss_id              = ss.cfg->get_id();
+    ctxt.pdsch_td_res_index = pdsch_td_index;
+    ctxt.recommended_mcs    = mcs_prbs_sel->mcs;
+    ctxt.recommended_ri     = nof_layers;
+    ctxt.expected_nof_rbs   = mcs_prbs_sel->nof_prbs;
+    ctxt.pending_bytes      = units::bytes{pending_bytes};
+    ctxt.nof_repetitions    = pdsch_td_res.rep_number;
+    return ctxt;
+  };
 
   std::optional<unsigned> selected_pdsch_td_index;
   // NOTE: pdcch_slot is the slot at which candidates are generated by inter_slice_scheduler, which already filters
   // PDSCH TD resource indices via the mapper's precomputed per-slot index set. Restricting the search to that same
   // set avoids scanning candidates known not to apply to pdcch_slot.
-  const dci_dl_format dci_format = ss.get_dl_dci_format();
   for (const uint8_t pdsch_td_index : dl_td_mapper.pdsch_td_res_indices(dci_format, pdcch_slot.count())) {
     const pdsch_time_domain_resource_allocation& pdsch_td_res =
         dl_td_mapper.pdsch_td_resources(dci_format)[pdsch_td_index];
-
-    // Consider only rows matching the requested repetition count (nullopt = single transmission).
-    if (pdsch_td_res.rep_number != nof_repetitions) {
+    if (not row_is_eligible(pdsch_td_res)) {
       continue;
     }
-
-    // Check whether k0 matches the chosen PDSCH slot
-    // - PDSCH time domain resource last symbol is lower than the total number of DL symbols of the slot.
-    // - PDSCH time domain resource does not overlap with CORESET.
-    if (pdcch_slot + pdsch_td_res.k0 != pdsch_slot) {
-      continue;
-    }
-
-    // In case of HARQ retxs, skip (i) candidates where the number of symbols differs from the original grant and (ii)
-    // candidates where the total number of symbols (PDCCH + PDSCH) doesn't match the available number of DL symbols.
-    // Without this second condition, it would still be possible to allocate a retx (whose original TX was in a special
-    // slot) in a full DL slot, as long there is a candidate for it.
-    if (h_dl != nullptr and (h_dl->get_grant_params().nof_symbols != pdsch_td_res.symbols.length() or
-                             ss.coreset->cfg().duration() + pdsch_td_res.symbols.length() != slot_nof_symbols)) {
-      continue;
-    }
-
     if (not selected_pdsch_td_index.has_value() or
         dl_td_mapper.pdsch_td_resources(dci_format)[*selected_pdsch_td_index].symbols.length() <
             pdsch_td_res.symbols.length()) {
@@ -295,43 +367,43 @@ static std::optional<dl_sched_context> get_dl_sched_context(const slice_ue&     
       selected_pdsch_td_index = pdsch_td_index;
     }
   }
-  if (not selected_pdsch_td_index.has_value()) {
-    // No adequate PDSCH time-domain resource candidate was found.
-    return std::nullopt;
+
+  std::optional<dl_sched_context> first_match_ctxt;
+  if (selected_pdsch_td_index.has_value()) {
+    first_match_ctxt = build_ctxt_for_row(*selected_pdsch_td_index,
+                                          dl_td_mapper.pdsch_td_resources(dci_format)[*selected_pdsch_td_index]);
   }
 
-  // Compute recommended number of layers, MCS and PRBs.
-  unsigned                          nof_layers;
-  std::optional<mcs_prbs_selection> mcs_prbs_sel;
-  if (h_dl == nullptr) {
-    // NewTx Case.
-    nof_layers = ue_cc.channel_state_manager().get_nof_dl_layers();
-    if (nof_repetitions.has_value()) {
-      // TS 38.214 limits PDSCH repetition Type A to at most 2 layers.
-      nof_layers = std::min(nof_layers, 2U);
+  if (not slice_prefers_short_pdsch(u, cell_cfg)) {
+    return first_match_ctxt;
+  }
+
+  // TS 38.214 Section 5.1.2.1, Table 5.1.2.1-1: among eligible mapping type B (mini-slot) rows, prefer the one with
+  // the fewest symbols for a latency-sensitive slice.
+  std::optional<unsigned> selected_type_b_index;
+  for (const uint8_t pdsch_td_index : dl_td_mapper.pdsch_td_res_indices(dci_format, pdcch_slot.count())) {
+    const pdsch_time_domain_resource_allocation& pdsch_td_res =
+        dl_td_mapper.pdsch_td_resources(dci_format)[pdsch_td_index];
+    if (pdsch_td_res.map_type != sch_mapping_type::typeB or not row_is_eligible(pdsch_td_res)) {
+      continue;
     }
-    const pdsch_config_params& pdsch_cfg = ss.get_pdsch_config(*selected_pdsch_td_index, nof_layers);
-    mcs_prbs_sel = compute_newtx_required_mcs_and_prbs(pdsch_cfg, ue_cc, pending_bytes, nof_rb_lims);
-  } else {
-    // ReTx Case.
-    const auto& prev_params              = h_dl->get_grant_params();
-    nof_layers                           = prev_params.nof_layers;
-    const pdsch_config_params& pdsch_cfg = ss.get_pdsch_config(*selected_pdsch_td_index, nof_layers);
-    mcs_prbs_sel                         = compute_retx_nof_rbs_mcs(pdsch_cfg, prev_params, nof_rb_lims);
+    if (not selected_type_b_index.has_value() or
+        dl_td_mapper.pdsch_td_resources(dci_format)[*selected_type_b_index].symbols.length() >
+            pdsch_td_res.symbols.length()) {
+      selected_type_b_index = pdsch_td_index;
+    }
   }
-  if (not mcs_prbs_sel.has_value()) {
-    return std::nullopt;
+  if (selected_type_b_index.has_value()) {
+    const pdsch_time_domain_resource_allocation& pdsch_td_res =
+        dl_td_mapper.pdsch_td_resources(dci_format)[*selected_type_b_index];
+    std::optional<dl_sched_context> short_ctxt = build_ctxt_for_row(*selected_type_b_index, pdsch_td_res);
+    if (short_ctxt.has_value()) {
+      log_type_b_pdsch_selected_once(u.ran_slice_id(), u.crnti(), pdsch_td_res.symbols.length());
+      return short_ctxt;
+    }
   }
 
-  dl_sched_context ctxt;
-  ctxt.ss_id              = ss.cfg->get_id();
-  ctxt.pdsch_td_res_index = *selected_pdsch_td_index;
-  ctxt.recommended_mcs    = mcs_prbs_sel->mcs;
-  ctxt.recommended_ri     = nof_layers;
-  ctxt.expected_nof_rbs   = mcs_prbs_sel->nof_prbs;
-  ctxt.pending_bytes      = units::bytes{pending_bytes};
-  ctxt.nof_repetitions    = dl_td_mapper.pdsch_td_resources(dci_format)[*selected_pdsch_td_index].rep_number;
-  return ctxt;
+  return first_match_ctxt;
 }
 
 std::optional<dl_sched_context> sched_helper::get_newtx_dl_sched_context(const slice_ue& u,
@@ -354,10 +426,49 @@ std::optional<dl_sched_context> sched_helper::get_retx_dl_sched_context(const sl
 }
 
 static vrb_interval
-find_available_vrbs(const dl_sched_context& space_cfg, const vrb_bitmap& used_vrbs, unsigned max_rbs = MAX_NOF_PRBS)
+find_best_overlapping_interval(const vrb_bitmap& used_vrbs, const vrb_bitmap& preferred, unsigned nof_rbs)
+{
+  if (nof_rbs == 0 or used_vrbs.size() < nof_rbs) {
+    return {};
+  }
+
+  vrb_interval best;
+  unsigned     best_overlap = 0;
+  for (unsigned start = 0, last_start = used_vrbs.size() - nof_rbs; start <= last_start; ++start) {
+    if (used_vrbs.any(start, start + nof_rbs)) {
+      continue;
+    }
+    unsigned overlap = 0;
+    for (unsigned pos = start, e = start + nof_rbs; pos != e; ++pos) {
+      if (pos < preferred.size() and preferred.test(pos)) {
+        ++overlap;
+      }
+    }
+    if (best.empty() or overlap > best_overlap) {
+      best         = vrb_interval{start, start + nof_rbs};
+      best_overlap = overlap;
+      if (best_overlap == nof_rbs) {
+        break;
+      }
+    }
+  }
+  return best;
+}
+
+static vrb_interval find_available_vrbs(const dl_sched_context& space_cfg,
+                                        const vrb_bitmap&       used_vrbs,
+                                        unsigned                max_rbs   = MAX_NOF_PRBS,
+                                        const vrb_bitmap*       preferred = nullptr)
 {
   // Compute recommended number of layers, MCS and PRBs.
   unsigned nof_rbs = std::min(space_cfg.expected_nof_rbs, max_rbs);
+
+  if (preferred != nullptr and preferred->any()) {
+    vrb_interval steered = find_best_overlapping_interval(used_vrbs, *preferred, nof_rbs);
+    if (steered.length() == nof_rbs) {
+      return steered;
+    }
+  }
 
   // Compute PRB allocation interval.
   return rb_helper::find_empty_interval_of_length(used_vrbs, nof_rbs);
@@ -365,9 +476,10 @@ find_available_vrbs(const dl_sched_context& space_cfg, const vrb_bitmap& used_vr
 
 vrb_interval sched_helper::compute_newtx_dl_vrbs(const dl_sched_context& decision_ctxt,
                                                  const vrb_bitmap&       used_vrbs,
-                                                 unsigned                max_nof_rbs)
+                                                 unsigned                max_nof_rbs,
+                                                 const vrb_bitmap*       preferred)
 {
-  return find_available_vrbs(decision_ctxt, used_vrbs, max_nof_rbs);
+  return find_available_vrbs(decision_ctxt, used_vrbs, max_nof_rbs, preferred);
 }
 
 vrb_interval sched_helper::compute_retx_dl_vrbs(const dl_sched_context& decision_ctxt, const vrb_bitmap& used_vrbs)

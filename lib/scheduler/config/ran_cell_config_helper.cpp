@@ -166,7 +166,8 @@ static dl_config_common make_default_dl_config_common(const config_helpers::cell
       params.tdd_ul_dl_cfg_common,
       cfg.init_dl_bwp.generic_params.cp,
       time_domain_resource_helper::calculate_minimum_pdsch_symbol(cfg.init_dl_bwp.pdcch_common,
-                                                                  make_default_pdcch_config(params)));
+                                                                  make_default_pdcch_config(params)),
+      params.enable_pdsch_mapping_type_b);
 
   // Configure PCCH.
   cfg.pcch_cfg.default_paging_cycle = paging_cycle::rf128;
@@ -239,8 +240,12 @@ static ul_config_common make_default_ul_config_common(const config_helpers::cell
   // UL slots are filled with PUSCH under heavy load. It also ensures that correct DAI value goes in the UL PDCCH of
   // DCI Format 0_1.
   cfg.init_ul_bwp.pusch_cfg_common->pusch_td_alloc_list =
-      time_domain_resource_helper::generate_dedicated_pusch_td_res_list(
-          params.tdd_ul_dl_cfg_common, cfg.init_ul_bwp.generic_params.cp, params.min_k2);
+      time_domain_resource_helper::generate_dedicated_pusch_td_res_list(params.tdd_ul_dl_cfg_common,
+                                                                        cfg.init_ul_bwp.generic_params.cp,
+                                                                        params.min_k2,
+                                                                        /* max_srs_symbols */ 0,
+                                                                        /* symbols_per_srs */ 0,
+                                                                        params.enable_pusch_mapping_type_b);
 
   cfg.init_ul_bwp.pucch_cfg_common.emplace();
   cfg.init_ul_bwp.pucch_cfg_common->pucch_resource_common        = 11;

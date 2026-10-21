@@ -7,3 +7,7 @@
 # one user's workflow (e.g., build folders). See also https://git-scm.com/docs/gitignore).
 
 /utils/gdb/python/ocudu/__pycache__
+/build
+/build_ntn
+
+__pycache__/

@@ -140,22 +140,42 @@ du_positioning_meas_response positioning_measurement_procedure::prepare_f1ap_res
     const auto&             mac_meas         = mac_resp.cell_results[trp_idx].ul_srs_pos_meass[srs_ind_meas_idx];
 
     // Check what reports have been requested, and whether MAC was able to produce them.
+    // NOTE(merge-review): the fork's original commit had a granularity fallback ("quantities with no granularity
+    // factor fall back to the first quantity's") that is NOT reproduced here -- each type below requires its own
+    // granularity_factor, matching how UL-RTOA already worked. Flagged for review; see conversation.
     const positioning_meas_quantity* rtoa_quant  = find_pos_meas_quantity(req.pos_meas_quants, pos_meas_type::ul_rtoa);
     const bool                       rtoa_report = rtoa_quant != nullptr and mac_meas.ul_rtoa.has_value();
+    const positioning_meas_quantity* gnb_rx_tx_quant =
+        find_pos_meas_quantity(req.pos_meas_quants, pos_meas_type::gnb_rx_tx);
+    const bool gnb_rx_tx_report = gnb_rx_tx_quant != nullptr and mac_meas.ul_rtoa.has_value();
     const bool rsrp_report = find_pos_meas_quantity(req.pos_meas_quants, pos_meas_type::ul_srs_rsrp) != nullptr and
                              mac_meas.rsrp_dbfs.has_value();
     const bool aoa_report = find_pos_meas_quantity(req.pos_meas_quants, pos_meas_type::ul_aoa) != nullptr and
                             mac_meas.azimuth_aoa_deg.has_value();
 
-    // NOTE: The UL-RTOA report (if requested) comes first, followed by the UL-RSRP report and the UL-AoA report (if
-    // requested).
-    meas_res.results.reserve((rtoa_report ? 1U : 0U) + (rsrp_report ? 1U : 0U) + (aoa_report ? 1U : 0U));
+    // NOTE: The UL-RTOA report (if requested) comes first, followed by gNB Rx-Tx, UL-RSRP and UL-AoA (if requested).
+    meas_res.results.reserve((rtoa_report ? 1U : 0U) + (gnb_rx_tx_report ? 1U : 0U) + (rsrp_report ? 1U : 0U) +
+                             (aoa_report ? 1U : 0U));
     if (rtoa_report) {
       ocudu_assert(rtoa_quant->granularity_factor.has_value(),
                    "No granularity factor provided for UL-RTOA measurement.");
       const uint8_t granularity = rtoa_quant->granularity_factor.value();
       meas_res.results.push_back(
           pos_meas_result_ul_rtoa{.granularity = granularity, .ul_rtoa = mac_meas.ul_rtoa->to_ul_rtoa(granularity)});
+    }
+    if (gnb_rx_tx_report) {
+      ocudu_assert(gnb_rx_tx_quant->granularity_factor.has_value(),
+                   "No granularity factor provided for gNB Rx-Tx measurement.");
+      const uint8_t granularity = gnb_rx_tx_quant->granularity_factor.value();
+      // The PHY reports the SRS arrival relative to where the gNB expects the UL subframe, and a
+      // timing-aligned UE transmits N_TA,offset earlier than its DL reference as well as by N_TA (TS
+      // 38.211 Section 4.3.1), so an aligned UL subframe lands N_TA,offset before the DL subframe of
+      // the same index: gNB Rx-Tx = T_gNB-RX - T_gNB-TX = UL time alignment - N_TA,offset.
+      const auto ta_offset = phy_time_unit::from_units_of_Tc(
+          static_cast<unsigned>(du_cells.get_cell_cfg(mac_req.cells[trp_idx].cell_index).ran.ta_offset));
+      // TS 38.133 reports gNB Rx-Tx over the same +-985024 Tc range and steps as UL-RTOA, so the mapping is shared.
+      meas_res.results.push_back(pos_meas_result_gnb_rx_tx{
+          .granularity = granularity, .gnb_rx_tx = (*mac_meas.ul_rtoa - ta_offset).to_ul_rtoa(granularity)});
     }
     if (rsrp_report) {
       meas_res.results.push_back(

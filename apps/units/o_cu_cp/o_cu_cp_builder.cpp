@@ -167,6 +167,7 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
                                                                      dependencies.executor_mapper->n2_rx_executor())));
   }
 
+  cu_cp_cfg.ngap.n2_gws.clear();
   cu_cp_cfg.ngap.n2_gws.reserve(n2_clients.size());
   for (const auto& n2_client : n2_clients) {
     cu_cp_cfg.ngap.n2_gws.push_back(n2_client.get());

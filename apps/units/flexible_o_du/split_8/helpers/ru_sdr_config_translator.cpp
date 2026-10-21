@@ -57,7 +57,7 @@ static lower_phy_configuration generate_lower_phy_config(const flexible_o_du_ru_
   out_cfg.max_nof_prach_concurrent_requests = max_processing_delay_slot + 2;
 
   // Select RX buffer size policy.
-  if (ru_cfg.device_driver == "zmq") {
+  if (is_blocking_radio_driver(ru_cfg.device_driver)) {
     out_cfg.baseband_rx_buffer_size_policy = lower_phy_baseband_buffer_size_policy::slot;
   } else if (ru_cfg.expert_execution_cfg.threads.execution_profile == lower_phy_thread_profile::single) {
     // For single executor, the same executor processes uplink and downlink. In this case, the processing is blocked
@@ -253,11 +253,13 @@ void ocudu::fill_sdr_worker_manager_config(worker_manager_config& config, const 
 {
   unsigned nof_cells = ru_cfg.expert_execution_cfg.cell_affinities.size();
 
-  // The ZMQ driver requires sequential lower PHY execution to gurantee the order of the slot processing.
+  // The ZMQ and rfsimulator drivers require sequential lower PHY execution to gurantee the order of the slot
+  // processing.
   worker_manager_config::ru_sdr_config::lower_phy_thread_profile thread_profile =
-      (ru_cfg.device_driver != "zmq") ? static_cast<worker_manager_config::ru_sdr_config::lower_phy_thread_profile>(
-                                            ru_cfg.expert_execution_cfg.threads.execution_profile)
-                                      : worker_manager_config::ru_sdr_config::lower_phy_thread_profile::sequential;
+      (!is_blocking_radio_driver(ru_cfg.device_driver))
+          ? static_cast<worker_manager_config::ru_sdr_config::lower_phy_thread_profile>(
+                ru_cfg.expert_execution_cfg.threads.execution_profile)
+          : worker_manager_config::ru_sdr_config::lower_phy_thread_profile::sequential;
 
   config.ru_sdr_cfg.emplace(
       worker_manager_config::ru_sdr_config{.profile                 = thread_profile,

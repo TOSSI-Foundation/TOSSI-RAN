@@ -69,6 +69,13 @@ create_prach_detector_factory_cuda(std::shared_ptr<prach_detector_factory>  fall
                                    std::shared_ptr<prach_generator_factory> generator_factory,
                                    const prach_detector_cuda_configuration& config = {});
 
+/// \brief Creates a PRACH detector factory using a cuFFTDx-fused IDFT and a CUDA graph cache, distinct from
+/// \ref create_prach_detector_factory_cuda above (ENABLE_DFT_GPU build, not ENABLE_CUDA).
+std::shared_ptr<prach_detector_factory>
+create_prach_detector_factory_gpu(std::shared_ptr<dft_processor_factory>         dft_factory,
+                                  std::shared_ptr<prach_generator_factory>       prach_gen_factory,
+                                  const prach_detector_factory_sw_configuration& config = {});
+
 class prach_generator_factory
 {
 public:

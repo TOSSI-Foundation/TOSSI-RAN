@@ -208,8 +208,9 @@ cu_cp_impl::cu_cp_impl(const cu_cp_configuration& config_) :
                                                  .du_handler       = du_db,
                                                  .ngap_handler     = ngap_db,
                                                  .mobility_handler = mobility_mng,
+                                                 .meas_handler     = cell_meas_mng,
                                                  .logger           = logger}),
-  cu_cp_cfgtr(mobility_manager_ev_notifier, du_db, ngap_db, ue_mng)
+  cu_cp_cfgtr(mobility_manager_ev_notifier, du_db, ngap_db, ue_mng, mobility_mng)
 {
   assert_cu_cp_configuration_valid(cfg);
 

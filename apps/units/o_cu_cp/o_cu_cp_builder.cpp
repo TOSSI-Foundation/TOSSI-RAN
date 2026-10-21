@@ -11,6 +11,7 @@
 #include "cu_cp/commands/cu_cp_remote_commands.h"
 #include "cu_cp/cu_cp_cmdline_commands.h"
 #include "cu_cp/cu_cp_config_translators.h"
+#include "cu_cp/cu_cp_remote_commands.h"
 #include "e2/o_cu_cp_e2_config_translators.h"
 #include "o_cu_cp_unit_config.h"
 #include "o_cu_cp_unit_impl.h"
@@ -29,6 +30,7 @@ build_cu_cp_metrics_config(std::vector<app_services::metrics_config>&   cu_cp_se
                            app_services::metrics_notifier&              metrics_notifier,
                            app_services::remote_server_metrics_gateway* remote_metrics_gateway,
                            const cu_cp_unit_metrics_config&             cu_cp_metrics_cfg,
+                           const cu_cp_unit_mobility_config&            mobility_cfg,
                            bool                                         e2_enabled,
                            e2_cu_metrics_notifier&                      e2_notifier)
 {
@@ -45,7 +47,8 @@ build_cu_cp_metrics_config(std::vector<app_services::metrics_config>&   cu_cp_se
       unit_metrics_cfg.enable_json_metrics) {
     report_error_if_not(remote_metrics_gateway,
                         "Invalid remote server gateway for sending JSON metrics. Check that remote server is enabled");
-    metrics_service_cfg.consumers.push_back(std::make_unique<cu_cp_metrics_consumer_json>(*remote_metrics_gateway));
+    metrics_service_cfg.consumers.push_back(
+        std::make_unique<cu_cp_metrics_consumer_json>(*remote_metrics_gateway, mobility_cfg));
   }
   if (cu_cp_metrics_cfg.common_metrics_cfg.enable_log_metrics) {
     metrics_service_cfg.consumers.push_back(
@@ -145,6 +148,7 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
                                                           *dependencies.metrics_notifier,
                                                           dependencies.remote_metrics_gateway,
                                                           unit_cfg.cucp_cfg.metrics,
+                                                          unit_cfg.cucp_cfg.mobility_config,
                                                           unit_cfg.e2_cfg.base_config.enable_unit_e2,
                                                           e2_metric_connectors->get_e2_metric_notifier(0));
 
@@ -199,6 +203,10 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
       std::make_unique<release_app_command>(ocucp.unit->get_cu_cp().get_command_handler()));
 
   // Add the remote WS commands.
+  // NOTE(merge-review): this commit's own "ho" handover_remote_command (apps/units/o_cu_cp/cu_cp/cu_cp_remote_commands.*)
+  // is superseded by upstream's trigger_handover_remote_command below (same UE/target-cell handover trigger, same
+  // {serving_pci, rnti, target_pci, plmn, tac} inputs, already integrated into the commands/ framework) and is
+  // deliberately NOT registered here to avoid two command names doing the same thing. Flagged for review.
   ocucp.commands.remote.push_back(
       std::make_unique<cell_lock_remote_command>(ocucp.unit->get_cu_cp().get_command_handler()));
   ocucp.commands.remote.push_back(

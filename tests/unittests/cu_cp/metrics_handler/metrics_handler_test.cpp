@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
+#include "lib/cu_cp/cell_meas_manager/cell_meas_manager_impl.h"
 #include "lib/cu_cp/metrics_handler/metrics_handler_impl.h"
 #include "lib/cu_cp/mobility_manager/mobility_manager_impl.h"
 #include "lib/cu_cp/ngap_repository.h"
@@ -16,7 +17,8 @@ using namespace ocucp;
 class dummy_ue_metrics_handler : public ue_metrics_handler,
                                  public du_repository_metrics_handler,
                                  public ngap_repository_metrics_handler,
-                                 public mobility_manager_metrics_handler
+                                 public mobility_manager_metrics_handler,
+                                 public cell_meas_metrics_handler
 {
 public:
   cu_cp_metrics_report next_metrics;
@@ -33,7 +35,14 @@ public:
 
   std::vector<ngap_info> handle_ngap_metrics_report_request() const override { return next_metrics.ngaps; }
 
+  std::optional<uint64_t> handle_amf_ue_id_lookup(cu_cp_ue_index_t ue_index) override { return std::nullopt; }
+
   mobility_management_metrics handle_mobility_metrics_report_request() const override { return next_metrics.mobility; }
+
+  std::vector<cu_cp_metrics_report::cell_meas_metrics> handle_cell_meas_metrics_report_request() const override
+  {
+    return next_metrics.meas_reports;
+  }
 };
 
 class dummy_metrics_notifier : public cu_cp_metrics_report_notifier
@@ -55,6 +64,7 @@ TEST(metrics_handler_test, get_periodic_metrics_report_while_session_is_active)
                                                                      .du_handler       = metrics_hdlr,
                                                                      .ngap_handler     = metrics_hdlr,
                                                                      .mobility_handler = metrics_hdlr,
+                                                                     .meas_handler     = metrics_hdlr,
                                                                      .logger = ocudulog::fetch_basic_logger("TEST")}};
 
   std::chrono::milliseconds period{5};

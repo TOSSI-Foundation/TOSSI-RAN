@@ -3,24 +3,26 @@ SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 -->
 
-# OCUDU - ACC100 & GPU PRACH Hardware-Accelerated Stack
+# OCUDU - Hardware-Accelerated Stack
 
 
 <img src="https://srs.io/wp-content/uploads/ocudu_color.png" alt="image" width="50%"/>
 
-This is a 5G O-RAN CU/DU stack that adds two independent, opt-in hardware-acceleration paths:
+This is a 5G O-RAN CU/DU stack that adds three independent, opt-in hardware-acceleration paths:
 
 - **Hardware-accelerated LDPC encoding and decoding on Intel ACC100 vRAN accelerator cards**, dispatched through the DPDK BBDEV API. The accelerator path replaces the AVX2/AVX-512 software kernels for the two heaviest channel-coding stages (PDSCH encode, PUSCH decode).
 - **GPU-accelerated PRACH preamble detection on NVIDIA Ampere-class GPUs**, dispatched through a fused cuFFTDx kernel chain captured into a CUDA graph. The accelerator path replaces the AVX-512 FFTW software detector for the PRACH inner loop (correlation, IDFT, power accumulation, peak detection).
+- **Inline-GPU uplink-PHY data path for PRACH detection and SRS channel estimation**, where the NIC DMA-writes fronthaul packets directly into GPU VRAM via NVIDIA GPUDirect RDMA and the CPU never sees the IQ payload. See [`docs/DEPLOYMENT_GPU_INLINE.md`](docs/DEPLOYMENT_GPU_INLINE.md) for the full guide.
 
-Everything else in the upper-PHY chain stays on the CPU in both cases, and the two paths can be built and enabled independently. The fork preserves full upstream OCUDU functionality - the same L1/2/3 stack, the same 3GPP and O-RAN Alliance compliance - and adds:
+Everything else in the upper-PHY chain stays on the CPU in all three cases, and the paths can be built and enabled independently. The fork preserves full upstream OCUDU functionality - the same L1/2/3 stack, the same 3GPP and O-RAN Alliance compliance - and adds:
 
 - **LDPC offload for PDSCH and PUSCH** via DPDK BBDEV → ACC100 silicon
 - **PRACH detection offload** via cuFFTDx fused kernel + CUDA graph → NVIDIA GPU silicon
+- **Inline-GPU PRACH + SRS** via NIC GPUDirect-RDMA → GPU VRAM, bypassing the CPU entirely for the IQ payload
 - **Unified PHY metrics** instrumenting both software and HW paths with identical fields (direct A/B comparison from one log format)
 - **Multi-VF scaling** out of the box for ACC100; allowlist additional VFs and load spreads automatically
 - **Zero-allocation hot path** on the GPU PRACH path - all device + pinned-host buffers pre-allocated at construction; `detect()` is a single `cudaGraphLaunch + cudaStreamSynchronize`
-- **Configuration-driven activation** - flip ACC100 on/off via DU YAML, and the GPU PRACH backend via the `OCUDU_PRACH_DFT_BACKEND` env var; no code changes required for either
+- **Configuration-driven activation** - flip ACC100 on/off via DU YAML, the GPU PRACH backend via the `OCUDU_PRACH_DFT_BACKEND` env var, and the inline-GPU path via per-cell `prach_rx_to_gpu` / `srs_rx_to_gpu` YAML flags; no code changes required for any of them
 
 ---
 
@@ -122,6 +124,7 @@ PRACH detect is the only stage that moves off-CPU; the upper-PHY factory selects
 |---|---|
 | **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)** | Full ACC100 LDPC deployment guide: prerequisites, kernel/VFIO setup, DPDK and pf_bb_config install, build flags, YAML configuration, startup verification, metrics, troubleshooting |
 | **[`docs/DEPLOYMENT_GPU_PRACH.md`](docs/DEPLOYMENT_GPU_PRACH.md)** | Full GPU PRACH deployment guide: prerequisites, NVIDIA driver / CUDA / MathDx install, GPU persistence and clock-lock setup, build flags, env-var configuration, startup verification, kernel-chain reference, metrics, results, troubleshooting |
+| **[`docs/DEPLOYMENT_GPU_INLINE.md`](docs/DEPLOYMENT_GPU_INLINE.md)** | Full inline-GPU PRACH + SRS deployment guide: GPUDirect-RDMA setup, topologies, build flags, YAML configuration, quick start, runtime environment variables, performance results |
 
 ---
 
@@ -189,7 +192,7 @@ The CPU fallback detector's stats line should show `detects=0` throughout the ru
 |---|---|
 | [`apps/`](apps/) | Application units (gNB, DU, CU, split-7.2 / split-8 helpers) |
 | [`lib/hal/dpdk/`](lib/hal/dpdk/) | DPDK EAL, mbuf pools, **BBDEV device wrappers** (`bbdev_acc.cpp`, op pool factory) |
-| [`lib/hal/cuda/`](lib/hal/cuda/) | CUDA HAL: **`prach_detector_gpu_kernel.cu`** (six per-stage kernels) and **`prach_detector_gpudx_kernel.cu`** (cuFFTDx fused kernel for sizes 128–4096) |
+| [`lib/hal/cuda/`](lib/hal/cuda/) | CUDA HAL: **`prach_detector_gpu_kernel.cu`** (six per-stage kernels) and **`prach_detector_gpudx_kernel.cu`** (cuFFTDx fused kernel for sizes 128–4096) for the GPU PRACH path, plus the **inline-GPU pipelines + kernels** (`inline_prach_pipeline.cpp`, `inline_srs_pipeline.cpp`, `*_inline_kernels.cu`, `*_inline_bfp_kernel.cu`, `vram_prach_buffer.cpp`, `vram_srs_buffer.cpp`, `gpu_dpdk_mempool.cpp`) |
 | [`lib/phy/upper/channel_processors/`](lib/phy/upper/channel_processors/) | Upper-PHY processors; **HW LDPC encode/decode BBDEV impls** live here |
 | [`lib/phy/upper/channel_processors/prach/`](lib/phy/upper/channel_processors/prach/) | PRACH detector implementations; **`prach_detector_gpu_impl.cpp`** drives the CUDA graph pipeline and CPU bookends |
 | [`lib/phy/metrics/`](lib/phy/metrics/) | PHY metrics, including the **HWACC decorator** layer and the unified GPU/CPU PRACH detector stats |

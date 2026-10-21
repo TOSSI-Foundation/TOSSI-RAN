@@ -7,6 +7,6 @@ if (DPDK_FOUND)
     add_subdirectory(phy)
 endif ()
 
-if (ENABLE_DFT_GPU)
+if (ENABLE_DFT_GPU OR ENABLE_GPU_FRONTHAUL)
     add_subdirectory(cuda)
 endif ()

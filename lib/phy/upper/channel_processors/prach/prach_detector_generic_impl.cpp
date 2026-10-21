@@ -5,6 +5,9 @@
 #include "prach_detector_generic_impl.h"
 #include "prach_detector_generic_thresholds.h"
 #include "ocudu/adt/format.h"
+#include "fmt/format.h"
+#include <chrono>
+#include <cstdlib>
 #include "ocudu/adt/interval.h"
 #include "ocudu/ocuduvec/accumulate.h"
 #include "ocudu/ocuduvec/add.h"
@@ -28,6 +31,12 @@ using namespace ocudu;
 
 namespace {
 constexpr unsigned long long LOG_STATS_EVERY = 1000;
+
+bool prach_bench_logs()
+{
+  static const bool on = std::getenv("OCUDU_PRACH_BENCH") != nullptr;
+  return on;
+}
 } // namespace
 
 error_type<std::string> prach_detector_validator_impl::is_valid(const prach_detector::configuration& config) const
@@ -68,10 +77,12 @@ prach_detector_generic_impl::prach_detector_generic_impl(std::unique_ptr<dft_pro
   ocudu_assert(threshold_scaling >= 0,
                "The PRACH threshold scaling factor should be a nonnegative number, given {}.",
                threshold_scaling);
-  fmt::print(stderr,
-             "[prach_detector_cpu] constructed: idft_long={} idft_short={}\n",
-             idft_long->get_size(),
-             idft_short->get_size());
+  if (prach_bench_logs()) {
+    fmt::print(stderr,
+               "[prach_detector_cpu] constructed: idft_long={} idft_short={}\n",
+               idft_long->get_size(),
+               idft_short->get_size());
+  }
 }
 
 static void record_cpu_detect_stats(unsigned long long&                   total_detects,
@@ -90,7 +101,7 @@ static void record_cpu_detect_stats(unsigned long long&                   total_
   if (min_detect_ns == 0 || ns < min_detect_ns) {
     min_detect_ns = ns;
   }
-  if ((total_detects % LOG_STATS_EVERY) == 0) {
+  if (prach_bench_logs() && (total_detects % LOG_STATS_EVERY) == 0) {
     fmt::print(stderr,
                "[prach_detector_cpu] stats: detects={} mean={}us min={}us max={}us (last_window={})\n",
                total_detects,
@@ -371,7 +382,7 @@ prach_detection_result prach_detector_generic_impl::detect(const prach_buffer& i
 
       // Compare with the threshold. Note that we neglect the last 1/5 of the detection window because it may contain
       // spurious peaks due to the adjacent window.
-      if ((delay < metric_global.size()) && (peak > threshold) &&
+      if ((delay < metric_global.size()) && (peak > threshold * config.detection_threshold_margin) &&
           (delay < static_cast<float>(max_delay_samples) * 0.8)) {
         prach_detection_result::preamble_indication& info = result.preambles.emplace_back();
         info.preamble_index                               = preamble_index;
@@ -387,6 +398,21 @@ prach_detection_result prach_detector_generic_impl::detect(const prach_buffer& i
         float preamble_power   = window_metric_global_num[delay] / static_cast<float>(power_normalization);
         info.preamble_power_dB = convert_power_to_dB(preamble_power);
       }
+    }
+  }
+
+  if (prach_bench_logs() && !result.preambles.empty()) {
+    const uint32_t slot_id_packed = (static_cast<uint32_t>(config.slot.sfn() & 0xFFu) << 16) |
+                                    (static_cast<uint32_t>(config.slot.subframe_index() & 0xFFu) << 8) |
+                                    static_cast<uint32_t>(config.slot.subframe_slot_index() & 0xFFu);
+    for (const auto& p : result.preambles) {
+      fmt::print(stderr,
+                 "[prach_pipeline backend=cpu] slot={} preamble idx={} metric={:.3f} ta={}ns power={:.2f}dB\n",
+                 slot_id_packed,
+                 p.preamble_index,
+                 p.detection_metric,
+                 static_cast<long>(p.time_advance.to_seconds() * 1e9),
+                 p.preamble_power_dB);
     }
   }
 

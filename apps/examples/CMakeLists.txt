@@ -9,3 +9,7 @@ add_subdirectory(radio)
 if (ENABLE_SCHEDTRACE)
     add_subdirectory(schedlog)
 endif (ENABLE_SCHEDTRACE)
+
+if (ENABLE_GPU_FRONTHAUL)
+    add_subdirectory(srs_inline_benchmark)
+endif ()

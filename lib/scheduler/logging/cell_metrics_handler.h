@@ -98,6 +98,7 @@ class cell_metrics_handler final : public sched_metrics_ue_configurator
     pci_t         pci;
     du_ue_index_t ue_index;
     rnti_t        rnti;
+    s_nssai_t     s_nssai{};
     /// Set when the UE has been removed. The context is kept until the next periodic report so that metrics accumulated
     /// since the last report (e.g. CRC KOs) are reported instead of discarded, and is erased right after.
     bool               pending_removal = false;
@@ -111,6 +112,11 @@ class cell_metrics_handler final : public sched_metrics_ue_configurator
     std::array<unsigned, MAX_NOF_RB_LCIDS> last_dl_bs{0};
     std::optional<float>                   last_dl_olla;
     std::optional<float>                   last_ul_olla;
+    double                                 last_dl_brate_kbps = 0.0;
+    double                                 last_ul_brate_kbps = 0.0;
+    unsigned                               last_sr_count      = 0;
+    unsigned                               last_nof_ul_grants = 0;
+    uint64_t                               last_ul_tb_bytes   = 0;
     non_persistent_data                    data;
 
     scheduler_ue_metrics compute_report(std::chrono::milliseconds metric_report_period, unsigned nof_slots_per_sf);
@@ -209,6 +215,9 @@ public:
   /// \brief Register UE reconfiguration.
   void handle_ue_reconfiguration(du_ue_index_t ue_index) override;
 
+  /// \brief Update the S-NSSAI (slice) associated with a UE, for per-slice metrics.
+  void handle_ue_slice_update(du_ue_index_t ue_index, const s_nssai_t& s_nssai) override;
+
   /// \brief Register removal of a UE.
   void handle_ue_deletion(du_ue_index_t ue_index) override;
 
@@ -275,8 +284,42 @@ public:
   /// \brief Checks whether the metrics reporting is active.
   bool enabled() const;
 
+  /// \brief Returns the last reported DL bit rate in kbps for a given UE. Returns 0 if no report yet.
+  double get_last_dl_brate_kbps(du_ue_index_t ue_index) const
+  {
+    return ues.contains(ue_index) ? ues[ue_index].last_dl_brate_kbps : 0.0;
+  }
+
+  double get_last_ul_brate_kbps(du_ue_index_t ue_index) const
+  {
+    return ues.contains(ue_index) ? ues[ue_index].last_ul_brate_kbps : 0.0;
+  }
+
+  /// \brief Returns the SR count from the last periodic metrics report for a given UE. Returns 0 if no report yet.
+  unsigned get_last_sr_count(du_ue_index_t ue_index) const
+  {
+    return ues.contains(ue_index) ? ues[ue_index].last_sr_count : 0U;
+  }
+
+  unsigned get_last_nof_ul_grants(du_ue_index_t ue_index) const
+  {
+    return ues.contains(ue_index) ? ues[ue_index].last_nof_ul_grants : 0U;
+  }
+
+  uint64_t get_last_ul_tb_bytes(du_ue_index_t ue_index) const
+  {
+    return ues.contains(ue_index) ? ues[ue_index].last_ul_tb_bytes : 0ULL;
+  }
+
   /// \brief Called when the cell is stopped. This will trigger a cell stop report.
   void handle_cell_deactivation();
+
+  void update_slice_snapshot(std::vector<scheduler_slice_metrics> snapshot)
+  {
+    last_slice_snapshot = std::move(snapshot);
+  }
+
+  bool is_report_required(slot_point_extended sl_tx) const { return notifier.is_sched_report_required(sl_tx); }
 
 private:
   void handle_pucch_sinr(ue_metric_context& u, float sinr);
@@ -286,7 +329,8 @@ private:
                           const sched_result&       slot_result,
                           std::chrono::microseconds slot_decision_latency);
 
-  std::vector<scheduler_cell_event> pending_events;
+  std::vector<scheduler_cell_event>  pending_events;
+  std::vector<scheduler_slice_metrics> last_slice_snapshot;
 };
 
 } // namespace ocudu

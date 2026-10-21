@@ -17,6 +17,7 @@
 #include "ocudu/ran/slot_pdu_capacity_constants.h"
 #include "ocudu/ran/srs/srs_configuration.h"
 #include <chrono>
+#include <string>
 #include <variant>
 #include <vector>
 
@@ -130,6 +131,29 @@ struct scheduler_ta_control_config {
   float outlier_detection_zscore_threshold = 1.75F;
 };
 
+/// ML-based UL MCS link-adaptation configuration.
+struct ml_mcs_expert_config {
+  bool        inference_enabled = false;
+  float       inference_bler_target = 0.10f;
+  std::string inference_model_path;
+  bool        dataset_logging_enabled = false;
+  std::string dataset_output_dir;
+  std::string dataset_scenario = "default";
+  std::string revert_flag_path;
+};
+
+struct bsr_ml_expert_config {
+  bool        inference_enabled = false;
+  std::string inference_model_path;
+  bool        dataset_logging_enabled = false;
+  std::string dataset_output_dir      = "ml/datasets";
+  std::string dataset_scenario        = "default";
+  // TS 38.331, TS 38.321 clause 5.4.5
+  unsigned periodic_bsr_timer_subframes = 10;
+  // TS 38.331, TS 38.321 clause 5.4.5
+  unsigned retx_bsr_timer_subframes = 80;
+};
+
 /// \brief UE scheduling statically configurable expert parameters.
 struct scheduler_ue_expert_config {
   /// Range of allowed MCS indices for DL UE scheduling. To use a fixed mcs, set the minimum mcs equal to the maximum.
@@ -232,6 +256,9 @@ struct scheduler_ue_expert_config {
   /// \bierf Defines a time window starting from the last sent aperiodic SRS within which any new allocation of
   /// aperiodic SRS is not allowed. Only applies to aperiodic SRS.
   std::optional<srs_periodicity> srs_prohibit_time;
+  /// ML-based UL MCS link-adaptation configuration.
+  ml_mcs_expert_config ml_mcs;
+  bsr_ml_expert_config bsr_ml;
 };
 
 /// \brief System Information scheduling statically configurable expert parameters.

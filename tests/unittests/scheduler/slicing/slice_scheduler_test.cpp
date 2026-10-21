@@ -256,7 +256,7 @@ TEST_F(default_slice_scheduler_test, returns_only_ul_pending_bytes_of_bearers_be
   ASSERT_NE(this->add_ue(ue_idx), nullptr);
   // Push UL BSR for DRB.
   ul_bsr_indication_message msg{
-      to_du_cell_index(0), ue_idx, to_rnti(0x4601 + static_cast<unsigned>(ue_idx)), bsr_format::SHORT_BSR, {}};
+      to_du_cell_index(0), ue_idx, to_rnti(0x4601 + static_cast<unsigned>(ue_idx)), slot_point{}, bsr_format::SHORT_BSR, {}};
   msg.reported_lcgs.push_back(ul_bsr_lcg_report{drb_lcg_id, drb_pending_bytes});
   this->ues[ue_idx].handle_bsr_indication(msg);
   // Push UL BSR for SRB.
@@ -531,8 +531,12 @@ protected:
 
   prioritised_slice_scheduler_test() :
     slice_scheduler_test(
-        {{{plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}}, {MIN_SLICE_RB, MAX_NOF_PRBS}, PRIORITY},
-         {{plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}}, {0, MAX_NOF_PRBS}, PRIORITY}})
+        {{.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}},
+          .rbs        = {MIN_SLICE_RB, MAX_NOF_PRBS},
+          .priority   = PRIORITY},
+         {.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}},
+          .rbs        = {0, MAX_NOF_PRBS},
+          .priority   = PRIORITY}})
   {
     OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-17-3-e");
   }
@@ -612,10 +616,12 @@ protected:
 
   dedicated_slice_scheduler_test() :
     slice_scheduler_test(
-        {{{plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}},
-          {DED_SLICE_RB, MIN_SLICE_RB, MAX_NOF_PRBS},
-          PRIORITY},
-         {{plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}}, {0, MAX_NOF_PRBS}, PRIORITY}})
+        {{.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}},
+          .rbs        = {DED_SLICE_RB, MIN_SLICE_RB, MAX_NOF_PRBS},
+          .priority   = PRIORITY},
+         {.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}},
+          .rbs        = {0, MAX_NOF_PRBS},
+          .priority   = PRIORITY}})
   {
     OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-17-3-e");
   }
@@ -725,10 +731,12 @@ protected:
 
   dedicated_slice_scheduler_test_2nd() :
     slice_scheduler_test(
-        {{{plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}}, {0, MAX_NOF_PRBS}, PRIORITY},
-         {{plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}},
-          {DED_SLICE_RB, MIN_SLICE_RB, MAX_NOF_PRBS},
-          PRIORITY}})
+        {{.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}},
+          .rbs        = {0, MAX_NOF_PRBS},
+          .priority   = PRIORITY},
+         {.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}},
+          .rbs        = {DED_SLICE_RB, MIN_SLICE_RB, MAX_NOF_PRBS},
+          .priority   = PRIORITY}})
   {
     OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-17-3-e");
   }
@@ -836,10 +844,12 @@ protected:
 
   dedicated_empty_slice_scheduler_test() :
     slice_scheduler_test(
-        {{{plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}},
-          {DED_SLICE_RB, MIN_SLICE_RB, MAX_NOF_PRBS},
-          PRIORITY},
-         {{plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}}, {MIN_SLICE_RB, MAX_NOF_PRBS}, PRIORITY}})
+        {{.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{1}}},
+          .rbs        = {DED_SLICE_RB, MIN_SLICE_RB, MAX_NOF_PRBS},
+          .priority   = PRIORITY},
+         {.rrc_member = {plmn_identity::test_value(), s_nssai_t{slice_service_type{2}}},
+          .rbs        = {MIN_SLICE_RB, MAX_NOF_PRBS},
+          .priority   = PRIORITY}})
   {
     OCUDU_TEST_REQUIREMENTS("MVP-FUNC-SVCS-17-3-e");
   }

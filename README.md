@@ -126,6 +126,9 @@ PRACH detect is the only stage that moves off-CPU; the upper-PHY factory selects
 | **[`docs/DEPLOYMENT_GPU_PRACH.md`](docs/DEPLOYMENT_GPU_PRACH.md)** | Full GPU PRACH deployment guide: prerequisites, NVIDIA driver / CUDA / MathDx install, GPU persistence and clock-lock setup, build flags, env-var configuration, startup verification, kernel-chain reference, metrics, results, troubleshooting |
 | **[`docs/DEPLOYMENT_GPU_INLINE.md`](docs/DEPLOYMENT_GPU_INLINE.md)** | Full inline-GPU PRACH + SRS deployment guide: GPUDirect-RDMA setup, topologies, build flags, YAML configuration, quick start, runtime environment variables, performance results |
 | [`docs/XN_HANDOVER.md`](docs/XN_HANDOVER.md) | Xn handover setup, the two example gNB configs, manual and A3-triggered handover, and O1 measurement KPIs. |
+| [`docs/FAPI_SPLIT.md`](docs/FAPI_SPLIT.md) · [`docs/fapi_split_topologies.md`](docs/fapi_split_topologies.md) | FAPI L1/L2 split: topologies, quick start, configuration, OAI L1 interop. |
+| [`docs/NETWORK_SLICING.md`](docs/NETWORK_SLICING.md) | Network slicing: per-slice RRM, admission control, slice-aware mobility, O1 metrics, configuration. |
+| [`ml/ML_MCS.md`](ml/ML_MCS.md) | ML-based UL link adaptation: inference, dataset logging, online training, configuration. |
 
 ---
 
@@ -200,6 +203,24 @@ The same serving/neighbour measurements (RSRP/RSRQ/SINR) are also exported as `c
 
 ---
 
+## FAPI L1/L2 split
+
+An **in-process FAPI split between L2 (MAC) and L1 (PHY)**, with messages flowing through an **xSM (DPDK-backed shared-memory) transport** and an **XFAPI translator-bridge** sitting between the two processes. `odu_high` (L2/MAC) and `odu_low` (L1/PHY) can run as separate processes, optionally on separate hosts, while remaining wire-compatible with the upstream OCUDU FAPI implementation; the same `odu_high` can also drive an **OAI L1** over the bridge via nFAPI. Full setup, topologies, and configuration: [`docs/FAPI_SPLIT.md`](docs/FAPI_SPLIT.md) and [`docs/fapi_split_topologies.md`](docs/fapi_split_topologies.md).
+
+---
+
+## Network slicing
+
+End-to-end 5G network slicing across the DU scheduler, DU/CU admission, and CU-CP mobility. A slice is one **S-NSSAI** (`SST` + optional `SD`); per-slice PRB tiers follow **TS 28.541 RRMPolicyRatio**, the DU and CU-CP both enforce slice admission, handovers are vetoed or re-ranked when the target cell can't serve the UE's active slices, and per-slice metrics are exported over O1. Full details and configuration: [`docs/NETWORK_SLICING.md`](docs/NETWORK_SLICING.md).
+
+---
+
+## ML-based UL link adaptation
+
+Machine-learning uplink MCS selection for the scheduler. A gradient-boosted model predicts `P(crc_success | channel state, candidate MCS)`; at decision time the scheduler sweeps candidate MCS and picks the highest whose predicted success meets the configured BLER target, falling back to OLLA otherwise. Inference, dataset logging and online retraining are all gated by the `ml_mcs` YAML block and disabled by default. Full details: [`ml/ML_MCS.md`](ml/ML_MCS.md).
+
+---
+
 ## Repository layout
 
 | Path | Contents |
@@ -212,6 +233,10 @@ The same serving/neighbour measurements (RSRP/RSRQ/SINR) are also exported as `c
 | [`lib/phy/metrics/`](lib/phy/metrics/) | PHY metrics, including the **HWACC decorator** layer and the unified GPU/CPU PRACH detector stats |
 | [`lib/du/du_low/`](lib/du/du_low/) | DU-low (PHY) factory and runtime; reads `OCUDU_PRACH_DFT_BACKEND` to choose the PRACH detector |
 | [`lib/du/du_high/`](lib/du/du_high/) | DU-high (MAC, RLC, scheduler) |
+| [`lib/ipc/xsm/`](lib/ipc/xsm/) · [`lib/fapi/serialization/`](lib/fapi/serialization/) | xSM shared-memory transport and FAPI P5/P7 serialization for the FAPI L1/L2 split |
+| [`lib/scheduler/slicing/`](lib/scheduler/slicing/) | Per-slice PRB allocation (`inter_slice_scheduler`) for network slicing |
+| [`lib/scheduler/support/`](lib/scheduler/support/) | ML MCS predictor and exported model |
+| [`ml/`](ml/) | ML training, serving (online retrain), and analysis framework |
 | [`lib/cu_cp/`](lib/cu_cp/) · [`lib/cu_up/`](lib/cu_up/) | CU control plane and user plane |
 | [`docs/`](docs/) | Project documentation (this fork's deployment + integration guides) |
 

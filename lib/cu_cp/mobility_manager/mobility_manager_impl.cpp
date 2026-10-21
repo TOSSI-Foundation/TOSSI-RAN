@@ -3,18 +3,40 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "mobility_manager_impl.h"
+#include "../cell_meas_manager/cell_meas_manager_impl.h"
+#include "../cell_meas_manager/slice_aware_matching.h"
 #include "../du_processor/du_processor_repository.h"
 #include "mobility_manager_helpers.h"
 #include "ocudu/adt/format.h"
+#include "ocudu/cu_cp/up_context.h"
 #include "ocudu/ran/nr_cgi.h"
 #include "ocudu/ran/plmn_identity.h"
 #include "ocudu/ran/tac.h"
+#include <algorithm>
 #include <optional>
 #include <set>
 #include <vector>
 
 using namespace ocudu;
 using namespace ocucp;
+
+namespace {
+
+// TS 23.501 clause 5.15.2
+std::vector<s_nssai_t> get_ue_active_snssais(cu_cp_ue& ue)
+{
+  std::vector<s_nssai_t> snssais;
+  for (const auto& [psi, session] : ue.get_up_resource_manager().get_pdu_sessions_map()) {
+    for (const auto& [drb_id, drb] : session.drbs) {
+      if (std::none_of(snssais.begin(), snssais.end(), [&drb](const s_nssai_t& s) { return s == drb.s_nssai; })) {
+        snssais.push_back(drb.s_nssai);
+      }
+    }
+  }
+  return snssais;
+}
+
+} // namespace
 
 mobility_manager::mobility_manager(const mobility_manager_config&       cfg_,
                                    const mobility_manager_dependencies& dependencies) :
@@ -197,6 +219,13 @@ void mobility_manager::handle_conditional_handover(
         logger.warning("ue={}: CHO candidate skipped. Could not find CGI for PCI {}", ue_index, target_pci);
         continue;
       }
+      // TS 23.501 clause 5.15.3; TS 38.413; TS 38.423
+      if (not target_cell_supports_ue_slices(ue_index, cgi.value().nci)) {
+        logger.info("ue={}: CHO candidate pci={} skipped: target cell does not support all of the UE's active slices",
+                    ue_index,
+                    target_pci);
+        continue;
+      }
       // An intra-CU candidate is keyed when its target RRC UE is created, from that cell's own context, so no
       // ARFCN here.
       targets.push_back({target_pci, cgi.value(), target_du, std::nullopt, std::nullopt});
@@ -228,6 +257,12 @@ void mobility_manager::handle_conditional_handover(
   }
   if (targets.empty()) {
     logger.warning("ue={}: CHO preparation failed. No valid candidates after PCI lookup", ue_index);
+    return;
+  }
+
+  if (targets.empty()) {
+    metrics_handler.aggregate_suppressed_handover_slice_mismatch();
+    logger.info("ue={}: CHO suppressed: no slice-compatible target candidate", ue_index);
     return;
   }
 
@@ -278,6 +313,18 @@ void mobility_manager::handle_neighbor_better_than_spcell(cu_cp_ue_index_t     u
     logger.debug("ue={}: Ignoring better neighbor pci={}", ue_index, neighbor_pci);
     return;
   }
+
+  // TS 23.501 clause 5.15.3; TS 38.413; TS 38.423
+  if (not target_cell_supports_ue_slices(ue_index, neighbor_nci)) {
+    metrics_handler.aggregate_suppressed_handover_slice_mismatch();
+    logger.info(
+        "ue={}: Handover suppressed: target pci={} (nci={:#x}) does not support all of the UE's active slices",
+        ue_index,
+        neighbor_pci,
+        neighbor_nci);
+    return;
+  }
+
   handle_handover(ue_index, neighbor_gnb_id, neighbor_nci, neighbor_pci, neighbor_plmn, neighbor_tac);
 }
 
@@ -313,6 +360,27 @@ void mobility_manager::trigger_handover_by_cgi(cu_cp_ue_index_t ue_index, const 
                   target_cell.pci.value(),
                   target_cell.plmn,
                   target_cell.tac);
+}
+
+bool mobility_manager::target_cell_supports_ue_slices(cu_cp_ue_index_t ue_index, nr_cell_identity target_nci)
+{
+  cu_cp_ue* u = ue_mng.find_du_ue(ue_index);
+  if (u == nullptr) {
+    return true;
+  }
+
+  const std::vector<s_nssai_t> ue_slices = get_ue_active_snssais(*u);
+  if (ue_slices.empty()) {
+    logger.debug("ue={}: Slice check skipped: UE has no active DRB/slice", ue_index);
+    return true;
+  }
+
+  std::optional<cell_meas_config> target_cfg = cell_meas_mng.get_cell_config(target_nci);
+  if (not target_cfg.has_value()) {
+    return true;
+  }
+
+  return cell_supports_all_ue_slices(target_cfg->serving_cell_cfg.supported_slices, ue_slices);
 }
 
 void mobility_manager::handle_handover(cu_cp_ue_index_t     ue_index,

@@ -129,6 +129,9 @@ private:
                                    std::chrono::milliseconds                            timeout,
                                    std::optional<std::chrono::system_clock::time_point> t1_thres_override);
 
+  /// TS 23.501 clause 5.15.3; TS 38.413; TS 38.423
+  bool target_cell_supports_ue_slices(cu_cp_ue_index_t ue_index, nr_cell_identity target_nci);
+
   mobility_manager_config          cfg;
   mobility_manager_cu_cp_notifier& cu_cp_notifier;
   ngap_repository&                 ngap_db;

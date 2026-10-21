@@ -1323,10 +1323,27 @@ struct du_high_unit_cell_slice_sched_config {
   /// Sets the dedicated percentage of PRBs to be allocated to this slice.
   /// \remark This parameter must satisfy the inequality ded_prb_policy_ratio <= min_prb_policy_ratio.
   unsigned ded_prb_policy_ratio = 0;
-  /// Sets the slice priority. Values: {0,...,254}. 255 is reserved for the SRBs.
-  unsigned priority = 0;
+  std::optional<unsigned> min_prb_policy_ratio_dl;
+  std::optional<unsigned> max_prb_policy_ratio_dl;
+  std::optional<unsigned> ded_prb_policy_ratio_dl;
+  std::optional<unsigned> min_prb_policy_ratio_ul;
+  std::optional<unsigned> max_prb_policy_ratio_ul;
+  std::optional<unsigned> ded_prb_policy_ratio_ul;
+  /// ITU-T X.731; TS 28.541 clause 6.3.1; TS 28.531
+  std::string administrative_state = "UNLOCKED";
   /// Scheduler policy configuration for the slice. Default: Policy configured for the cell.
   std::optional<scheduler_policy_config> slice_policy_cfg;
+
+  unsigned min_dl_ratio() const { return min_prb_policy_ratio_dl.value_or(min_prb_policy_ratio); }
+  unsigned max_dl_ratio() const { return max_prb_policy_ratio_dl.value_or(max_prb_policy_ratio); }
+  unsigned ded_dl_ratio() const { return ded_prb_policy_ratio_dl.value_or(ded_prb_policy_ratio); }
+  unsigned min_ul_ratio() const { return min_prb_policy_ratio_ul.value_or(min_prb_policy_ratio); }
+  unsigned max_ul_ratio() const { return max_prb_policy_ratio_ul.value_or(max_prb_policy_ratio); }
+  unsigned ded_ul_ratio() const { return ded_prb_policy_ratio_ul.value_or(ded_prb_policy_ratio); }
+  bool has_ul_dl_split() const
+  {
+    return min_dl_ratio() != min_ul_ratio() or max_dl_ratio() != max_ul_ratio() or ded_dl_ratio() != ded_ul_ratio();
+  }
 };
 
 /// Radio Link Monitoring Config for a cell.
@@ -1440,6 +1457,7 @@ struct du_high_unit_base_cell_config {
   du_high_unit_drx_config drx_cfg;
   /// Network slice configuration.
   std::vector<du_high_unit_cell_slice_config> slice_cfg;
+  bool strict_slice_admission = false;
   /// NTN configuration.
   std::optional<du_high_unit_cell_ntn_config> ntn_cfg;
   /// Radio Link Monitoring configuration.
@@ -1689,6 +1707,51 @@ struct du_high_unit_rlc_config {
   std::size_t srb_tx_window_seg_pool_size = 2048;
 };
 
+struct du_high_unit_bsr_ml_config {
+  // TS 38.321 clause 5.4.5, TS 38.331
+  struct inference_config {
+    bool        enabled = false;
+    std::string model_path;
+  };
+  // TS 38.473 §8.3.5
+  struct actuation_config {
+    bool enabled = false;
+  };
+  struct dataset_logging_config {
+    bool        enabled    = false;
+    std::string output_dir = "ml/datasets";
+    std::string scenario   = "default";
+  };
+  inference_config       inference;
+  actuation_config       actuation;
+  dataset_logging_config dataset_logging;
+};
+
+/// ML-based UL MCS link-adaptation configuration.
+struct du_high_unit_ml_mcs_config {
+  struct inference_config {
+    bool        enabled = false;
+    float       bler_target = 0.10f;
+    std::string model_path;
+  };
+  struct dataset_logging_config {
+    bool        enabled = false;
+    std::string output_dir = "ml/datasets";
+    std::string scenario = "default";
+  };
+  struct online_training_config {
+    bool        enabled = false;
+    unsigned    interval_min = 15;
+    unsigned    min_rows = 20000;
+    unsigned    val_window = 10000;
+    float       floor_bler = 0.30f;
+    std::string revert_flag;
+  };
+  inference_config        inference;
+  dataset_logging_config  dataset_logging;
+  online_training_config  online_training;
+};
+
 /// DU high configuration.
 struct du_high_unit_config {
   bool warn_on_drop = false;
@@ -1719,6 +1782,9 @@ struct du_high_unit_config {
   /// SRB configuration. A list of per-SRB entries keyed internally by their srb_id field; converted to the
   /// srb_id-keyed form during translation.
   std::vector<du_high_unit_srb_config> srb_cfg;
+  /// ML-based UL MCS link-adaptation configuration.
+  du_high_unit_ml_mcs_config ml_mcs;
+  du_high_unit_bsr_ml_config bsr_ml;
   /// Globally-defined satellites, referenced by satellite_idx in per-cell NTN configs.
   std::vector<ntn_satellite_config> ntn_satellites;
   /// RLC configuration.

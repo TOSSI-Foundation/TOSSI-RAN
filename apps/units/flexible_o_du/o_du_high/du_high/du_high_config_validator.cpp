@@ -979,8 +979,10 @@ static bool validate_pucch_cell_unit_config(const du_high_unit_base_cell_config&
   unsigned f2_f3_f4_max_payload = 0U;
   switch (pucch_f2f3f4_format(pucch_cfg.formats)) {
     case pucch_format::FORMAT_2: {
-      // The number of symbols per PUCCH resource F2 is not exposed to the DU user interface and set by default to 2.
-      constexpr unsigned pucch_f2_nof_symbols = 2U;
+      // NOTE(merge-review): hardcoded to 1 symbol for OAI L1 interop (OAI's nr_decode_pucch2 expects single-symbol
+      // F2); upstream's own default here is 2 symbols. Flagged -- revisit if this needs to be conditional on an
+      // OAI-interop flag rather than a universal default.
+      constexpr unsigned pucch_f2_nof_symbols = 1U;
       const unsigned     f2_max_rbs           = pucch_cfg.f2_max_payload_bits.has_value()
                                                     ? get_pucch_format2_max_nof_prbs(pucch_cfg.f2_max_payload_bits.value(),
                                                                        pucch_f2_nof_symbols,
@@ -1852,25 +1854,36 @@ static bool validate_cell_sib_config(const du_high_unit_base_cell_config& cell_c
 }
 static bool validate_cell_slicing_config(const du_high_unit_cell_slice_config& slice_cfg)
 {
-  const auto& slice_sched_cfg = slice_cfg.sched_cfg;
+  const auto& sc = slice_cfg.sched_cfg;
 
-  if (slice_sched_cfg.min_prb_policy_ratio > slice_sched_cfg.max_prb_policy_ratio) {
-    fmt::print("Invalid parameters for slice sst={} sd={}: expected min_prb_policy_ratio <= max_prb_policy_ratio, but "
-               "this was found instead ({}>{})\n",
-               slice_cfg.sst,
-               slice_cfg.sd,
-               slice_sched_cfg.min_prb_policy_ratio,
-               slice_sched_cfg.max_prb_policy_ratio);
+  const auto validate_dir = [&slice_cfg](const char* dir, unsigned ded, unsigned min, unsigned max) {
+    if (min > max) {
+      fmt::print("Invalid parameters for slice sst={} sd={}: expected {} min_prb_policy_ratio <= max_prb_policy_ratio, "
+                 "but this was found instead ({}>{})\n",
+                 slice_cfg.sst,
+                 slice_cfg.sd,
+                 dir,
+                 min,
+                 max);
+      return false;
+    }
+    if (ded > min) {
+      fmt::print("Invalid parameters for slice sst={} sd={}: expected {} ded_prb_policy_ratio <= min_prb_policy_ratio, "
+                 "but this was found instead ({}>{})\n",
+                 slice_cfg.sst,
+                 slice_cfg.sd,
+                 dir,
+                 ded,
+                 min);
+      return false;
+    }
+    return true;
+  };
+
+  if (not validate_dir("DL", sc.ded_dl_ratio(), sc.min_dl_ratio(), sc.max_dl_ratio())) {
     return false;
   }
-
-  if (slice_sched_cfg.ded_prb_policy_ratio > slice_sched_cfg.min_prb_policy_ratio) {
-    fmt::print("Invalid parameters for slice sst={} sd={}: expected ded_prb_policy_ratio <= min_prb_policy_ratio, but "
-               "this was found instead ({}>{})\n",
-               slice_cfg.sst,
-               slice_cfg.sd,
-               slice_sched_cfg.ded_prb_policy_ratio,
-               slice_sched_cfg.min_prb_policy_ratio);
+  if (not validate_dir("UL", sc.ded_ul_ratio(), sc.min_ul_ratio(), sc.max_ul_ratio())) {
     return false;
   }
 
@@ -2108,6 +2121,46 @@ static bool validate_base_cell_unit_config(const du_high_unit_base_cell_config& 
   if (config.cg_cfg.periodicity_slots.has_value() and
       !validate_cell_cg_config(config.cg_cfg, nof_crbs, config.pusch_cfg.nof_harqs)) {
     return false;
+  }
+
+  if (not config.slice_cfg.empty()) {
+    const auto check_sum = [&config](const char*                                              dir,
+                                     unsigned (du_high_unit_cell_slice_sched_config::*min_fn)() const,
+                                     unsigned (du_high_unit_cell_slice_sched_config::*ded_fn)() const) {
+      unsigned sum_min = 0;
+      unsigned sum_ded = 0;
+      for (const auto& slice_cfg : config.slice_cfg) {
+        sum_min += (slice_cfg.sched_cfg.*min_fn)();
+        sum_ded += (slice_cfg.sched_cfg.*ded_fn)();
+      }
+      if (sum_min > 100) {
+        fmt::print("Invalid slicing configuration: the sum of {} min_prb_policy_ratio across the {} configured slices "
+                   "is {}%, which exceeds 100%. The guaranteed minimum PRB shares are unsatisfiable.\n",
+                   dir,
+                   config.slice_cfg.size(),
+                   sum_min);
+        return false;
+      }
+      if (sum_ded > 100) {
+        fmt::print("Invalid slicing configuration: the sum of {} ded_prb_policy_ratio across the {} configured slices "
+                   "is {}%, which exceeds 100%. The dedicated PRB reservations are unsatisfiable.\n",
+                   dir,
+                   config.slice_cfg.size(),
+                   sum_ded);
+        return false;
+      }
+      return true;
+    };
+    if (not check_sum("DL",
+                      &du_high_unit_cell_slice_sched_config::min_dl_ratio,
+                      &du_high_unit_cell_slice_sched_config::ded_dl_ratio)) {
+      return false;
+    }
+    if (not check_sum("UL",
+                      &du_high_unit_cell_slice_sched_config::min_ul_ratio,
+                      &du_high_unit_cell_slice_sched_config::ded_ul_ratio)) {
+      return false;
+    }
   }
 
   return true;

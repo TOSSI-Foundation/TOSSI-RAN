@@ -193,6 +193,14 @@ static YAML::Node build_cu_cp_mobility_cells_section(const cu_cp_unit_cell_confi
     node["ntn"] = ntn_node;
   }
 
+  // TS 23.003
+  for (const auto& slice : config.supported_slices) {
+    YAML::Node slice_node;
+    slice_node["sst"] = slice.sst;
+    slice_node["sd"]  = slice.sd;
+    node["supported_slices"].push_back(slice_node);
+  }
+
   for (const auto& ncell : config.ncells) {
     node["ncells"].push_back(build_cu_cp_mobility_ncells_section(ncell));
   }

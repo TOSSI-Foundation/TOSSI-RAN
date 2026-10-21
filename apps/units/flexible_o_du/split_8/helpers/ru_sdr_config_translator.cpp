@@ -193,7 +193,7 @@ static void generate_radio_config(radio_configuration::radio&                   
       tx_ch_config.gain_dB = ru_cfg.tx_gain_dB;
 
       // Add the TX ports.
-      if (ru_cfg.device_driver == "zmq") {
+      if (is_simulation_driver(ru_cfg.device_driver)) {
         if (sector_id * cell.nof_tx_antennas + port_id >= zmq_tx_addr.size()) {
           report_error("ZMQ transmission channel arguments out of bounds\n");
         }
@@ -217,7 +217,7 @@ static void generate_radio_config(radio_configuration::radio&                   
       rx_ch_config.gain_dB = ru_cfg.rx_gain_dB;
 
       // Add the RX ports.
-      if (ru_cfg.device_driver == "zmq") {
+      if (is_simulation_driver(ru_cfg.device_driver)) {
         if (sector_id * cell.nof_rx_antennas + port_id >= zmq_rx_addr.size()) {
           report_error("ZMQ reception channel arguments out of bounds\n");
         }
@@ -253,8 +253,8 @@ void ocudu::fill_sdr_worker_manager_config(worker_manager_config& config, const 
 {
   unsigned nof_cells = ru_cfg.expert_execution_cfg.cell_affinities.size();
 
-  // The ZMQ and rfsimulator drivers require sequential lower PHY execution to gurantee the order of the slot
-  // processing.
+  // The ZMQ, rfsimulator and sionna drivers require sequential lower PHY execution to gurantee the order of the
+  // slot processing.
   worker_manager_config::ru_sdr_config::lower_phy_thread_profile thread_profile =
       (!is_blocking_radio_driver(ru_cfg.device_driver))
           ? static_cast<worker_manager_config::ru_sdr_config::lower_phy_thread_profile>(

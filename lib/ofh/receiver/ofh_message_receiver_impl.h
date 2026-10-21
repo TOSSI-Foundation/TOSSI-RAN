@@ -47,6 +47,7 @@ struct message_receiver_config {
   bool enable_log_warnings_for_lates;
   bool prach_rx_to_gpu = false;
   bool srs_rx_to_gpu   = false;
+  bool is_promiscuous_mode_enabled = false;
 };
 
 /// Message receiver dependencies.
@@ -117,6 +118,8 @@ private:
   std::unique_ptr<data_flow_uplane_uplink_data>         data_flow_uplink;
   std::unique_ptr<data_flow_uplane_uplink_prach>        data_flow_prach;
   message_receiver_metrics_collector                    metrics_collector;
+  bool                                                  enable_log_warnings_for_lates;
+  const bool                                            is_promiscuous_mode_enabled;
   operation_controller_dummy                            controller;
 };
 

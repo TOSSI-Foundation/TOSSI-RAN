@@ -47,9 +47,14 @@ inter_slice_scheduler::inter_slice_scheduler(const cell_configuration& cell_cfg_
   for (const slice_rrm_policy_config& rrm : cell_cfg.rrm_policy_members) {
     auto rrm_adjusted = rrm;
     // Adjust maximum PRBs per slice based on the number of PRBs in a cell.
-    rrm_adjusted.rbs      = {std::min(rrm_adjusted.rbs.dedicated(), cell_max_rbs),
-                             std::min(rrm_adjusted.rbs.min(), cell_max_rbs),
-                             std::min(rrm_adjusted.rbs.max(), cell_max_rbs)};
+    rrm_adjusted.rbs = {std::min(rrm_adjusted.rbs.dedicated(), cell_max_rbs),
+                        std::min(rrm_adjusted.rbs.min(), cell_max_rbs),
+                        std::min(rrm_adjusted.rbs.max(), cell_max_rbs)};
+    if (rrm_adjusted.rbs_ul.has_value()) {
+      rrm_adjusted.rbs_ul = rrm_policy_ratio_rb_limits{std::min(rrm_adjusted.rbs_ul->dedicated(), cell_max_rbs),
+                                                       std::min(rrm_adjusted.rbs_ul->min(), cell_max_rbs),
+                                                       std::min(rrm_adjusted.rbs_ul->max(), cell_max_rbs)};
+    }
     rrm_adjusted.priority = std::min(rrm.priority, slice_rrm_policy_config::max_priority);
     // Create custom RAN slice based on the RRM policy.
     slices.emplace_back(
@@ -85,12 +90,16 @@ void inter_slice_scheduler::slot_indication(slot_point slot_tx, const cell_resou
   const bool pdsch_enabled =
       cell_cfg.expert_cfg.ue.enable_csi_rs_pdsch_multiplexing or res_grid[0].result.dl.csi_rs.empty();
   for (const auto& slice : slices) {
+    if (not slice.inst.cfg.administrative_unlocked) {
+      continue;
+    }
     // NOTE: Unlike the old \c pdsch_rb_count member, which was always 0 at this point because slot_tx had not been
     // scheduled yet, \c nof_pdsch_rbs_allocated(slot_tx) can already be non-zero here: a PDSCH repetition occasion
     // targeting slot_tx may have been recorded by an earlier slot's allocation. We must therefore query the up-to-date,
     // per-slot count instead of assuming the slice starts slot_tx with a clean budget.
-    const unsigned pdsch_rb_count = slice.inst.nof_pdsch_rbs_allocated(slot_tx);
-    if (not pdsch_enabled or pdsch_rb_count >= slice.inst.cfg.rbs.max()) {
+    const unsigned                    pdsch_rb_count = slice.inst.nof_pdsch_rbs_allocated(slot_tx);
+    const rrm_policy_ratio_rb_limits& dl_rbs          = slice.inst.cfg.dl_rbs();
+    if (not pdsch_enabled or pdsch_rb_count >= dl_rbs.max()) {
       // PDSCH is disabled or slice already reached max RBs. We can skip this slice.
       continue;
     }
@@ -98,16 +107,15 @@ void inter_slice_scheduler::slot_indication(slot_point slot_tx, const cell_resou
     interval<unsigned> rb_lims;
     // When minRB > 0, minRB != maxRB, sliceRBs < min_RB, we create two candidates. One with limit set to minRB
     // with high priority, and another one with limit set to maxRB with normal priority.
-    if (pdsch_rb_count < slice.inst.cfg.rbs.min() and slice.inst.cfg.rbs.min() > 0 and
-        slice.inst.cfg.rbs.shared() > 0) {
+    if (pdsch_rb_count < dl_rbs.min() and dl_rbs.min() > 0 and dl_rbs.shared() > 0) {
       // rb_lims starts at pdsch_rb_count (not 0) to account for RBs already reserved in slot_tx by repetition
       // occasions from earlier slots, so the candidate's priority/limits reflect the slice's true remaining budget.
-      rb_lims         = {pdsch_rb_count, slice.inst.cfg.rbs.min()};
+      rb_lims         = {pdsch_rb_count, dl_rbs.min()};
       const auto prio = slice.get_prio(true, slot_tx, slot_tx, rb_lims.stop());
       dl_prio_queue.push(slice_candidate_context{slice.inst.id, prio, rb_lims, slot_tx});
-      rb_lims = {slice.inst.cfg.rbs.min(), slice.inst.cfg.rbs.max()};
+      rb_lims = {dl_rbs.min(), dl_rbs.max()};
     } else {
-      rb_lims = {pdsch_rb_count, slice.inst.cfg.rbs.max()};
+      rb_lims = {pdsch_rb_count, dl_rbs.max()};
     }
     const auto prio = slice.get_prio(true, slot_tx, slot_tx, rb_lims.stop());
     dl_prio_queue.push(slice_candidate_context{slice.inst.id, prio, rb_lims, slot_tx});
@@ -120,6 +128,10 @@ void inter_slice_scheduler::slot_indication(slot_point slot_tx, const cell_resou
   span<const pusch_time_domain_resource_allocation> pusch_time_domain_list =
       cell_cfg.params.ul_cfg_common.init_ul_bwp.pusch_cfg_common.value().pusch_td_alloc_list;
   for (const auto& slice : slices) {
+    if (not slice.inst.cfg.administrative_unlocked) {
+      continue;
+    }
+    const rrm_policy_ratio_rb_limits& ul_rbs = slice.inst.cfg.ul_rbs();
     std::optional<unsigned> allocated_k2;
     for (const uint8_t pusch_td_res_idx :
          cell_cfg.init_bwp.ul.td_mapper().common_pusch_td_res_indices(slot_tx.count())) {
@@ -128,7 +140,7 @@ void inter_slice_scheduler::slot_indication(slot_point slot_tx, const cell_resou
       slot_point                          pusch_slot  = slot_tx + pusch_delay;
 
       unsigned pusch_rb_count = slice.inst.nof_pusch_rbs_allocated(pusch_slot);
-      if (pusch_rb_count >= slice.inst.cfg.rbs.max()) {
+      if (pusch_rb_count >= ul_rbs.max()) {
         // Slice reached max RBs.
         continue;
       }
@@ -154,7 +166,7 @@ void inter_slice_scheduler::slot_indication(slot_point slot_tx, const cell_resou
       const unsigned cell_nof_rbs    = cell_cfg.params.ul_cfg_common.init_ul_bwp.generic_params.crbs.length();
       const unsigned pusch_avail_rbs = cell_nof_rbs - pusch_used_crbs.count();
       // TODO: Refactor to use slice ratios from config to avoid conversation from ratio to PRBs and again to ratio.
-      const unsigned scaled_max = slice.inst.cfg.rbs.max() * pusch_avail_rbs / cell_nof_rbs;
+      const unsigned scaled_max = ul_rbs.max() * pusch_avail_rbs / cell_nof_rbs;
       if (scaled_max <= pusch_rb_count) {
         // Slice already has at or above its proportional share of available RBs; skip.
         continue;
@@ -163,12 +175,11 @@ void inter_slice_scheduler::slot_indication(slot_point slot_tx, const cell_resou
       interval<unsigned> rb_lims;
       // When minRB > 0, minRB != maxRB, sliceRBs < min_RB, we create two candidates. One with limit set to minRB
       // with high priority, and another one with limit set to maxRB with normal priority.
-      if (slice.inst.cfg.rbs.min() > 0 and slice.inst.cfg.rbs.shared() > 0 and
-          pusch_rb_count < slice.inst.cfg.rbs.min()) {
+      if (ul_rbs.min() > 0 and ul_rbs.shared() > 0 and pusch_rb_count < ul_rbs.min()) {
         // NOTE: keep pusch_rb_count in the rb_lims computation below; note that, after running slot_indication for
         // each slice (see above), pusch_rb_count is 0 only for k2 = min_k2; but in UL, we have other k2 values for
         // which pusch_rb_count wouldn't be 0.
-        const unsigned scaled_min = slice.inst.cfg.rbs.min() * pusch_avail_rbs / cell_nof_rbs;
+        const unsigned scaled_min = ul_rbs.min() * pusch_avail_rbs / cell_nof_rbs;
         rb_lims                   = {pusch_rb_count, scaled_min};
         const auto prio           = slice.get_prio(false, slot_tx, pusch_slot, rb_lims.stop());
         ul_prio_queue.push(slice_candidate_context{slice.inst.id, prio, rb_lims, pusch_slot});
@@ -318,8 +329,9 @@ inter_slice_scheduler::get_next_candidate()
                                              : chosen_slice.inst.nof_pusch_rbs_allocated(pxsch_slot);
     // Subtract the dedicated RBs not yet assigned to the slice from \ref nof_used_rbs; without this, we would prevent
     // the slice candidate from using its own dedicated RBs.
-    const unsigned rbs_to_discount =
-        chosen_slice.inst.cfg.rbs.dedicated() > rb_count ? chosen_slice.inst.cfg.rbs.dedicated() - rb_count : 0U;
+    const rrm_policy_ratio_rb_limits& dir_rbs =
+        IsDownlink ? chosen_slice.inst.cfg.dl_rbs() : chosen_slice.inst.cfg.ul_rbs();
+    const unsigned rbs_to_discount = dir_rbs.dedicated() > rb_count ? dir_rbs.dedicated() - rb_count : 0U;
     ocudu_assert(cell_max_rbs + rbs_to_discount >= nof_used_rbs,
                  "Remaining RB count cannot result in a negative value");
     const unsigned rem_rbs = cell_max_rbs + rbs_to_discount - nof_used_rbs;
@@ -363,6 +375,7 @@ void inter_slice_scheduler::handle_slice_reconfiguration_request(const du_cell_s
       if (slice.inst.cfg.rrc_member == rrm.rrc_member) {
         found              = true;
         slice.inst.cfg.rbs = rrm.rbs;
+        slice.inst.cfg.rbs_ul.reset();
       }
     }
 
@@ -379,7 +392,8 @@ unsigned inter_slice_scheduler::get_nof_used_reserved_rbs(slot_point pxsch_slot)
   for (const auto& slice : slices) {
     const unsigned rb_count =
         IsDownlink ? slice.inst.nof_pdsch_rbs_allocated(pxsch_slot) : slice.inst.nof_pusch_rbs_allocated(pxsch_slot);
-    nof_used_rbs += std::max(slice.inst.cfg.rbs.dedicated(), rb_count);
+    const rrm_policy_ratio_rb_limits& dir_rbs = IsDownlink ? slice.inst.cfg.dl_rbs() : slice.inst.cfg.ul_rbs();
+    nof_used_rbs += std::max(dir_rbs.dedicated(), rb_count);
   }
   return nof_used_rbs;
 }
@@ -422,11 +436,14 @@ inter_slice_scheduler::priority_type inter_slice_scheduler::ran_slice_sched_cont
   priority_type prio = slot_dist;
 
   // 2. In case minRB > 0 and minimum RB ratio agreement is not yet reached, we give it a higher priority.
-  const priority_type slice_minrb_prio = inst.cfg.rbs.min() > 0 and rb_lims <= inst.cfg.rbs.min() ? 1U : 0U;
+  const rrm_policy_ratio_rb_limits& dir_rbs           = is_dl ? inst.cfg.dl_rbs() : inst.cfg.ul_rbs();
+  const priority_type               slice_minrb_prio = dir_rbs.min() > 0 and rb_lims <= dir_rbs.min() ? 1U : 0U;
   prio                                 = (prio << slice_minrb_prio_bitsize) + slice_minrb_prio;
 
   // 3. Prioritize slices with higher priority.
-  prio = (prio << slice_prio_bitsize) + std::min(inst.cfg.priority, slice_prio_bitmask);
+  // TS 28.541
+  const priority_type slice_prio_value = std::min(inst.cfg.priority, slice_prio_bitmask);
+  prio = (prio << slice_prio_bitsize) + slice_prio_value;
 
   // 4. Increase priorities of slices that have not been scheduled for a long time.
   const priority_type delay_prio =
@@ -441,4 +458,31 @@ inter_slice_scheduler::priority_type inter_slice_scheduler::ran_slice_sched_cont
 
   // Add one bit to differentiate from skip priority.
   return (prio << 1U) + 1U;
+}
+
+void inter_slice_scheduler::collect_slice_metrics(std::vector<scheduler_slice_metrics>& out) const
+{
+  for (const auto& ctx : slices) {
+    const auto& inst = ctx.inst;
+    // TS 28.552
+    const float dl_mean_prbs = inst.metric_avg_pdsch_rbs_per_slot();
+    const float ul_mean_prbs = inst.metric_avg_pusch_rbs_per_slot();
+    inst.reset_metric_period();
+    if (inst.cfg.rrc_member.s_nssai.sst.value() == 0) {
+      continue;
+    }
+    scheduler_slice_metrics m;
+    m.sst                 = inst.cfg.rrc_member.s_nssai.sst.value();
+    m.sd                  = inst.cfg.rrc_member.s_nssai.sd.value();
+    m.nof_ues             = inst.get_ues().size();
+    m.min_prbs            = inst.cfg.dl_rbs().min();
+    m.max_prbs            = inst.cfg.dl_rbs().max();
+    m.ded_prbs            = inst.cfg.dl_rbs().dedicated();
+    m.min_prbs_ul         = inst.cfg.ul_rbs().min();
+    m.max_prbs_ul         = inst.cfg.ul_rbs().max();
+    m.ded_prbs_ul         = inst.cfg.ul_rbs().dedicated();
+    m.avg_dl_rbs_per_slot = dl_mean_prbs;
+    m.avg_ul_rbs_per_slot = ul_mean_prbs;
+    out.push_back(m);
+  }
 }

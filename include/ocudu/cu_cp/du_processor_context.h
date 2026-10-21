@@ -11,6 +11,7 @@
 #include "ocudu/ran/nr_cgi.h"
 #include "ocudu/ran/ntn_location_mapping.h"
 #include "ocudu/ran/pci.h"
+#include "ocudu/ran/s_nssai.h"
 #include "ocudu/ran/tac.h"
 
 namespace ocudu::ocucp {
@@ -48,6 +49,8 @@ struct du_cell_configuration {
   ntn_location_mapping location_mapping;
   /// Deactivated PLMN identitys initially served by the cell.
   std::vector<plmn_identity> deactivated_plmns;
+  /// TS 23.501 clause 5.15.3; TS 38.423; TS 38.413; TS 38.473
+  std::vector<s_nssai_t> supported_slices;
 };
 
 } // namespace ocudu::ocucp

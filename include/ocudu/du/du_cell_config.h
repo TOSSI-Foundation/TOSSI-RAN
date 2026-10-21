@@ -62,6 +62,11 @@ struct du_cell_config {
   /// Geographical coordinates of the cell/TRP antenna, Direct definition (normal or high accuracy), as per
   /// TS 38.473, Section 9.3.1.184. Reported to the gNB-CU in the TRP Information Response procedure.
   std::optional<trp_position_direct_accuracy_t> trp_geo_coordinates;
+
+  bool strict_slice_admission = false;
+
+  // TS 38.473 §8.3.5
+  bool bsr_ml_actuation_enabled = false;
 };
 
 } // namespace odu

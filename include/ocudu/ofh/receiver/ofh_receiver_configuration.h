@@ -59,6 +59,7 @@ struct receiver_config {
   bool enable_log_warnings_for_lates = true;
   bool prach_rx_to_gpu = false;
   bool srs_rx_to_gpu   = false;
+  bool is_promiscuous_mode_enabled = false;
 };
 
 } // namespace ofh

@@ -477,12 +477,20 @@ generate_du_slicing_rrm_policy_config(span<const std::string>                   
       rrm_policy_cfgs.back().rrc_member.s_nssai =
           s_nssai_t{slice_service_type{cfg.sst}, slice_differentiator::create(cfg.sd).value()};
       rrm_policy_cfgs.back().rrc_member.plmn_id = plmn_identity::parse(plmn).value();
-      unsigned min_rbs                          = (nof_cell_crbs * cfg.sched_cfg.min_prb_policy_ratio) / 100;
-      unsigned max_rbs                          = (nof_cell_crbs * cfg.sched_cfg.max_prb_policy_ratio) / 100;
-      unsigned ded_rbs                          = (nof_cell_crbs * cfg.sched_cfg.ded_prb_policy_ratio) / 100;
-      rrm_policy_cfgs.back().rbs                = {ded_rbs, min_rbs, max_rbs};
-      rrm_policy_cfgs.back().priority           = cfg.sched_cfg.priority;
-      rrm_policy_cfgs.back().policy_sched_cfg   = cfg.sched_cfg.slice_policy_cfg.value_or(default_policy_sched_cfg);
+      const auto& sc                            = cfg.sched_cfg;
+      unsigned dl_min            = (nof_cell_crbs * sc.min_dl_ratio()) / 100;
+      unsigned dl_max            = (nof_cell_crbs * sc.max_dl_ratio()) / 100;
+      unsigned dl_ded            = (nof_cell_crbs * sc.ded_dl_ratio()) / 100;
+      rrm_policy_cfgs.back().rbs = {dl_ded, dl_min, dl_max};
+      if (sc.has_ul_dl_split()) {
+        unsigned ul_min              = (nof_cell_crbs * sc.min_ul_ratio()) / 100;
+        unsigned ul_max              = (nof_cell_crbs * sc.max_ul_ratio()) / 100;
+        unsigned ul_ded              = (nof_cell_crbs * sc.ded_ul_ratio()) / 100;
+        rrm_policy_cfgs.back().rbs_ul = rrm_policy_ratio_rb_limits{ul_ded, ul_min, ul_max};
+      }
+      // TS 28.541
+      rrm_policy_cfgs.back().administrative_unlocked = (cfg.sched_cfg.administrative_state != "LOCKED");
+      rrm_policy_cfgs.back().policy_sched_cfg = cfg.sched_cfg.slice_policy_cfg.value_or(default_policy_sched_cfg);
     }
   }
   return rrm_policy_cfgs;
@@ -846,6 +854,8 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
     // MAC Cell Group Config parameters.
     out_cell.mcg_params = make_mac_cell_group_params(base_cell);
 
+    out_cell.bsr_ml_actuation_enabled = config.bsr_ml.actuation.enabled;
+
     // Paging parameters.
     out_cell.ran.dl_cfg_common.pcch_cfg = generate_pcch_config(base_cell);
     out_cell.ran.dl_cfg_common.init_dl_bwp.pdcch_common.paging_search_space_id =
@@ -1062,9 +1072,9 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
 
     switch (pucch_f2f3f4_format(user_pucch_cfg.formats)) {
       case pucch_format::FORMAT_2: {
-        // The number of symbols per PUCCH resource F2 is not exposed to the DU user interface and set by default to 2.
-        constexpr unsigned pucch_f2_nof_symbols = 2U;
+        constexpr unsigned pucch_f2_nof_symbols = 1U;
         auto&              f2_params            = du_pucch_cfg.f2_or_f3_or_f4_params.emplace<pucch_f2_params>();
+        f2_params.nof_symbols                   = pucch_f2_nof_symbols;
         f2_params.max_code_rate                 = user_pucch_cfg.f2_max_code_rate;
         f2_params.max_nof_rbs                   = user_pucch_cfg.f2_max_payload_bits.has_value()
                                                       ? get_pucch_format2_max_nof_prbs(user_pucch_cfg.f2_max_payload_bits.value(),
@@ -1204,6 +1214,7 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
     std::vector<std::string> cell_plmns{base_cell.plmn};
     out_cell.rrm_policy_members = generate_du_slicing_rrm_policy_config(
         cell_plmns, base_cell.slice_cfg, nof_crbs, *cell.cell.scheduler_cfg.policy_cfg);
+    out_cell.strict_slice_admission = base_cell.strict_slice_admission;
 
     error_type<std::string> error = is_du_cell_config_valid(out_cfg.back());
     if (!error) {
@@ -1426,6 +1437,21 @@ static scheduler_expert_config generate_scheduler_expert_config(const du_high_un
   out_cfg.ue.olla_ul_snr_inc                  = pusch.olla_snr_inc;
   out_cfg.ue.olla_max_ul_snr_offset           = pusch.olla_max_snr_offset;
   out_cfg.ue.olla_ul_min_pusch_snr            = pusch.olla_min_pusch_snr;
+  out_cfg.ue.ml_mcs.inference_enabled         = config.ml_mcs.inference.enabled;
+  out_cfg.ue.ml_mcs.inference_bler_target     = config.ml_mcs.inference.bler_target;
+  out_cfg.ue.ml_mcs.inference_model_path      = config.ml_mcs.inference.model_path;
+  out_cfg.ue.ml_mcs.dataset_logging_enabled   = config.ml_mcs.dataset_logging.enabled;
+  out_cfg.ue.ml_mcs.dataset_output_dir        = config.ml_mcs.dataset_logging.output_dir;
+  out_cfg.ue.ml_mcs.dataset_scenario          = config.ml_mcs.dataset_logging.scenario;
+  out_cfg.ue.ml_mcs.revert_flag_path          = config.ml_mcs.online_training.revert_flag;
+  out_cfg.ue.bsr_ml.inference_enabled         = config.bsr_ml.inference.enabled;
+  out_cfg.ue.bsr_ml.inference_model_path      = config.bsr_ml.inference.model_path;
+  out_cfg.ue.bsr_ml.dataset_logging_enabled   = config.bsr_ml.dataset_logging.enabled;
+  out_cfg.ue.bsr_ml.dataset_output_dir        = config.bsr_ml.dataset_logging.output_dir;
+  out_cfg.ue.bsr_ml.dataset_scenario          = config.bsr_ml.dataset_logging.scenario;
+  // TS 38.331, TS 38.321 clause 5.4.5
+  out_cfg.ue.bsr_ml.periodic_bsr_timer_subframes = cell.mcg_cfg.bsr_cfg.periodic_bsr_timer;
+  out_cfg.ue.bsr_ml.retx_bsr_timer_subframes     = cell.mcg_cfg.bsr_cfg.retx_bsr_timer;
   out_cfg.ue.pdsch_crb_limits                 = {pdsch.start_rb, pdsch.end_rb};
   out_cfg.ue.pdsch_interleaving_bundle_size   = pdsch.interleaving_bundle_size;
   out_cfg.ue.pusch_crb_limits                 = {pusch.start_rb, pusch.end_rb};

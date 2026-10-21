@@ -41,6 +41,10 @@ public:
   /// Validates the configuration of this application unit. Returns true on success, otherwise false.
   bool on_configuration_validation() const;
 
+  /// Returns true when the configured Radio Unit drives a NIC through DPDK. Only the O-RAN
+  /// fronthaul RU does; an SDR RU such as the rfsimulator needs no Ethernet port at all.
+  bool ru_requires_dpdk_ethernet_port() const;
+
   // See interface for documentation.
   void on_loggers_registration() override;
 

@@ -75,9 +75,9 @@ scheduler_attention_ml::scheduler_attention_ml(const attention_ml_scheduler_conf
 {
   ocudulog::basic_logger& logger = ocudulog::fetch_basic_logger("SCHED");
 
-  const unsigned cell_rbs   = cell_cfg.dl_cfg_common.init_dl_bwp.generic_params.crbs.length();
+  const unsigned cell_rbs   = cell_cfg.params.dl_cfg_common.init_dl_bwp.generic_params.crbs.length();
   const unsigned group      = std::max(1u, cfg.prb_group);
-  const unsigned numerology = to_numerology_value(cell_cfg.scs_common);
+  const unsigned numerology = to_numerology_value(cell_cfg.scs_common());
 
   const bool is_urllc = cfg.role == attention_ml_scheduler_config::role_type::urllc;
 
@@ -216,7 +216,7 @@ bool scheduler_attention_ml::run_rollout(span<ue_newtx_candidate> ue_candidates)
   static constexpr search_space_id ue_ded_ss_id = to_search_space_id(2);
   const search_space_info&         ss           = ue_candidates[0].ue->get_cc().cfg().search_space(ue_ded_ss_id);
   const int                        init_bwp_crb_start =
-      static_cast<int>(cell_cfg.dl_cfg_common.init_dl_bwp.generic_params.crbs.start());
+      static_cast<int>(cell_cfg.params.dl_cfg_common.init_dl_bwp.generic_params.crbs.start());
   vrb_origin_offset                 = init_bwp_crb_start - static_cast<int>(ss.dl_crb_lims.start());
   const unsigned dedicated_bwp_rbs  = ss.dl_crb_lims.length();
 

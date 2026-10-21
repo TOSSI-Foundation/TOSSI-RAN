@@ -691,7 +691,7 @@ void du_processor_impl::handle_du_initiated_ue_context_release_request(const f1a
 void du_processor_impl::handle_du_initiated_ue_context_modification_required(
     const f1ap_du_initiated_ue_context_modification_required& request)
 {
-  ocudu_assert(request.ue_index != ue_index_t::invalid, "Invalid UE index", request.ue_index);
+  ocudu_assert(request.ue_index != cu_cp_ue_index_t::invalid, "Invalid UE index", request.ue_index);
 
   cu_cp_ue* ue = ue_mng.find_du_ue(request.ue_index);
   if (ue == nullptr) {

@@ -14,13 +14,15 @@ public:
 
   bool on_configuration_validation() const override { return true; }
 
+  bool is_ran_config_supported(const odu::du_high_ran_config& configuration) const override { return true; }
+
   void on_loggers_registration() override {}
 
   void fill_worker_manager_config(worker_manager_config& config) override {}
 
   std::unique_ptr<fapi_adaptor::phy_fapi_adaptor>
-  create_fapi_adaptor(const odu::du_high_configuration& du_high_cfg,
-                      const o_du_unit_dependencies&     dependencies) override;
+  create_fapi_adaptor(const fapi_adaptor::split6_o_du_low_fapi_adaptor_configuration& fapi_cfg,
+                      const o_du_unit_dependencies&                                   dependencies) override;
 };
 
 } // namespace ocudu

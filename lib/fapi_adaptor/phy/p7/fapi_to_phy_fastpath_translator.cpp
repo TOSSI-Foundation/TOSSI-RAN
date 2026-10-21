@@ -295,27 +295,25 @@ void fapi_to_phy_fastpath_translator::send_dl_tti_request(const fapi::dl_tti_req
 
   if (fapi_split_trace::is_enabled()) {
     for (const auto& pdu : msg.pdus) {
-      if (pdu.pdu_type == fapi::dl_pdu_type::SSB) {
-        const auto& s = pdu.ssb_pdu;
+      if (const auto* s = std::get_if<fapi::dl_ssb_pdu>(&pdu.pdu)) {
         fapi_split_trace::event("MIB",
                                 "DL_TTI.request SSB PDU sfn=%u slot=%u PCI=%u ssb_idx=%u "
                                 "k_ssb=%u bchPayload=0x%08X",
                                 msg.slot.sfn(), msg.slot.slot_index(),
-                                static_cast<unsigned>(s.phys_cell_id),
-                                static_cast<unsigned>(s.ssb_block_index),
-                                static_cast<unsigned>(s.subcarrier_offset.value()),
-                                s.bch_payload);
-      } else if (pdu.pdu_type == fapi::dl_pdu_type::PDSCH) {
-        const bool     is_sib  = (pdu.pdsch_pdu.rnti == to_rnti(0xFFFFu));
-        const size_t   nof_cws = pdu.pdsch_pdu.cws.size();
-        const unsigned tb0     = nof_cws > 0 ? static_cast<unsigned>(pdu.pdsch_pdu.cws[0].tb_size.value()) : 0u;
+                                static_cast<unsigned>(s->phys_cell_id),
+                                static_cast<unsigned>(s->ssb_block_index.value()),
+                                static_cast<unsigned>(s->subcarrier_offset.value()),
+                                s->bch_payload);
+      } else if (const auto* pdsch_pdu = std::get_if<fapi::dl_pdsch_pdu>(&pdu.pdu)) {
+        const bool     is_sib  = (pdsch_pdu->rnti == to_rnti(0xFFFFu));
+        const size_t   nof_cws = pdsch_pdu->cws.size();
+        const unsigned tb0     = nof_cws > 0 ? static_cast<unsigned>(pdsch_pdu->cws[0].tb_size.value()) : 0u;
         fapi_split_trace::event(is_sib ? "SIB" : "PDSCH",
                                 "DL_TTI.request PDSCH PDU sfn=%u slot=%u rnti=0x%04X "
-                                "nof_cws=%zu tb0_size=%u pdu_index=%u",
+                                "nof_cws=%zu tb0_size=%u",
                                 msg.slot.sfn(), msg.slot.slot_index(),
-                                static_cast<unsigned>(pdu.pdsch_pdu.rnti),
-                                nof_cws, tb0,
-                                pdu.pdsch_pdu.pdu_index);
+                                static_cast<unsigned>(pdsch_pdu->rnti),
+                                nof_cws, tb0);
       }
     }
   }

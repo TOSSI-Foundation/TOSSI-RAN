@@ -20,12 +20,6 @@ void deserialize(buffer_reader& r, fapi::dl_pdcch_pdu& pdu);
 void serialize(buffer_writer& w, const fapi::dl_pdsch_codeword& cw);
 void deserialize(buffer_reader& r, fapi::dl_pdsch_codeword& cw);
 
-void serialize(buffer_writer& w, const fapi::dl_pdsch_maintenance_parameters_v3& params);
-void deserialize(buffer_reader& r, fapi::dl_pdsch_maintenance_parameters_v3& params);
-
-void serialize(buffer_writer& w, const fapi::dl_pdsch_parameters_v4& params);
-void deserialize(buffer_reader& r, fapi::dl_pdsch_parameters_v4& params);
-
 void serialize(buffer_writer& w, const fapi::dl_pdsch_pdu& pdu);
 void deserialize(buffer_reader& r, fapi::dl_pdsch_pdu& pdu);
 

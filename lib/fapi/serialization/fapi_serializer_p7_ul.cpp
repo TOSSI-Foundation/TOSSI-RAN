@@ -4,31 +4,27 @@ using namespace ocudu;
 using namespace ocudu::fapi_serial;
 
 
-static void serialize_uci_correspondence(buffer_writer& w, const fapi::uci_part1_to_part2_correspondence_v3& corr)
+static void serialize_uci_correspondence(buffer_writer& w, const fapi::uci_part1_to_part2_correspondence& corr)
 {
   uint16_t count = static_cast<uint16_t>(corr.part2.size());
   w.write_u16(count);
   for (uint16_t i = 0; i < count; ++i) {
     const auto& info = corr.part2[i];
-    w.write_u16(info.priority);
     serialize_static_vector_u16(w, info.param_offsets);
     serialize_static_vector_u8(w, info.param_sizes);
     w.write_u16(info.part2_size_map_index);
-    serialize_enum_u8(w, info.part2_size_map_scope);
   }
 }
 
-static void deserialize_uci_correspondence(buffer_reader& r, fapi::uci_part1_to_part2_correspondence_v3& corr)
+static void deserialize_uci_correspondence(buffer_reader& r, fapi::uci_part1_to_part2_correspondence& corr)
 {
   uint16_t count = r.read_u16();
   corr.part2.clear();
   for (uint16_t i = 0; i < count; ++i) {
-    fapi::uci_part1_to_part2_correspondence_v3::part2_info info{};
-    info.priority = r.read_u16();
+    fapi::uci_part1_to_part2_correspondence::part2_info info{};
     deserialize_static_vector_u16(r, info.param_offsets);
     deserialize_static_vector_u8(r, info.param_sizes);
     info.part2_size_map_index = r.read_u16();
-    deserialize_enum_u8(r, info.part2_size_map_scope);
     corr.part2.push_back(std::move(info));
   }
 }
@@ -62,28 +58,23 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::ul_prach_pdu& pdu)
 static void serialize_pusch_data(buffer_writer& w, const fapi::ul_pusch_data& d)
 {
   w.write_u8(d.rv_index);
-  w.write_u8(d.harq_process_id);
+  serialize(w, d.harq_process_id);
   w.write_bool(d.new_data);
   serialize(w, d.tb_size);
-  w.write_u16(d.num_cb);
-  serialize_static_vector_u8(w, d.cb_present_and_position);
 }
 
 static void deserialize_pusch_data(buffer_reader& r, fapi::ul_pusch_data& d)
 {
-  d.rv_index         = r.read_u8();
-  d.harq_process_id  = r.read_u8();
-  d.new_data         = r.read_bool();
+  d.rv_index = r.read_u8();
+  deserialize(r, d.harq_process_id);
+  d.new_data = r.read_bool();
   deserialize(r, d.tb_size);
-  d.num_cb           = r.read_u16();
-  deserialize_static_vector_u8(r, d.cb_present_and_position);
 }
 
 static void serialize_pusch_uci(buffer_writer& w, const fapi::ul_pusch_uci& u)
 {
-  w.write_u16(u.harq_ack_bit_length);
-  w.write_u16(u.csi_part1_bit_length);
-  w.write_u16(u.flags_csi_part2);
+  serialize(w, u.harq_ack_bit);
+  serialize(w, u.csi_part1_bit);
   serialize_enum_u8(w, u.alpha_scaling);
   w.write_u8(u.beta_offset_harq_ack);
   w.write_u8(u.beta_offset_csi1);
@@ -92,141 +83,83 @@ static void serialize_pusch_uci(buffer_writer& w, const fapi::ul_pusch_uci& u)
 
 static void deserialize_pusch_uci(buffer_reader& r, fapi::ul_pusch_uci& u)
 {
-  u.harq_ack_bit_length  = r.read_u16();
-  u.csi_part1_bit_length = r.read_u16();
-  u.flags_csi_part2      = r.read_u16();
+  deserialize(r, u.harq_ack_bit);
+  deserialize(r, u.csi_part1_bit);
   deserialize_enum_u8(r, u.alpha_scaling);
   u.beta_offset_harq_ack = r.read_u8();
   u.beta_offset_csi1     = r.read_u8();
   u.beta_offset_csi2     = r.read_u8();
 }
 
-static void serialize_pusch_ptrs(buffer_writer& w, const fapi::ul_pusch_ptrs& p)
-{
-  uint16_t nof_ports = static_cast<uint16_t>(p.port_info.size());
-  w.write_u16(nof_ports);
-  for (uint16_t i = 0; i < nof_ports; ++i) {
-    w.write_u16(p.port_info[i].ptrs_port_index);
-    w.write_u8(p.port_info[i].ptrs_dmrs_port);
-    w.write_u8(p.port_info[i].ptrs_re_offset);
-  }
-  w.write_u8(p.ptrs_time_density);
-  w.write_u8(p.ptrs_freq_density);
-  serialize_enum_u8(w, p.ul_ptrs_power);
-}
-
-static void deserialize_pusch_ptrs(buffer_reader& r, fapi::ul_pusch_ptrs& p)
-{
-  uint16_t nof_ports = r.read_u16();
-  p.port_info.clear();
-  for (uint16_t i = 0; i < nof_ports; ++i) {
-    fapi::ul_pusch_ptrs::ptrs_port_info info{};
-    info.ptrs_port_index = r.read_u16();
-    info.ptrs_dmrs_port  = r.read_u8();
-    info.ptrs_re_offset  = r.read_u8();
-    p.port_info.push_back(info);
-  }
-  p.ptrs_time_density = r.read_u8();
-  p.ptrs_freq_density = r.read_u8();
-  deserialize_enum_u8(r, p.ul_ptrs_power);
-}
-
-static void serialize_pusch_dfts_ofdm(buffer_writer& w, const fapi::ul_pusch_dfts_ofdm& d)
-{
-  w.write_u8(d.low_papr_group_number);
-  w.write_u16(d.low_papr_sequence_number);
-  w.write_u8(d.ul_ptrs_sample_density);
-  w.write_u8(d.ul_ptrs_time_density_transform_precoding);
-}
-
-static void deserialize_pusch_dfts_ofdm(buffer_reader& r, fapi::ul_pusch_dfts_ofdm& d)
-{
-  d.low_papr_group_number    = r.read_u8();
-  d.low_papr_sequence_number = r.read_u16();
-  d.ul_ptrs_sample_density   = r.read_u8();
-  d.ul_ptrs_time_density_transform_precoding = r.read_u8();
-}
-
-static void serialize_pusch_maintenance_v3(buffer_writer& w, const fapi::ul_pusch_maintenance_v3& m)
-{
-  w.write_u8(m.pusch_trans_type);
-  w.write_u16(m.delta_bwp0_start_from_active_bwp);
-  w.write_u16(m.initial_ul_bwp_size);
-  w.write_u8(m.group_or_sequence_hopping);
-  w.write_u16(m.pusch_second_hop_prb);
-  serialize_enum_u8(w, m.ldpc_base_graph);
-  serialize(w, m.tb_size_lbrm_bytes);
-}
-
-static void deserialize_pusch_maintenance_v3(buffer_reader& r, fapi::ul_pusch_maintenance_v3& m)
-{
-  m.pusch_trans_type                  = r.read_u8();
-  m.delta_bwp0_start_from_active_bwp  = r.read_u16();
-  m.initial_ul_bwp_size               = r.read_u16();
-  m.group_or_sequence_hopping         = r.read_u8();
-  m.pusch_second_hop_prb              = r.read_u16();
-  deserialize_enum_u8(r, m.ldpc_base_graph);
-  deserialize(r, m.tb_size_lbrm_bytes);
-}
-
-static void serialize_pusch_params_v4(buffer_writer& w, const fapi::ul_pusch_params_v4& p)
-{
-  w.write_bool(p.cb_crc_status_request);
-  w.write_u32(p.srs_tx_ports);
-  w.write_u8(p.ul_tpmi_index);
-  w.write_u8(p.num_ul_spatial_streams_ports);
-  w.write_bytes(p.ul_spatial_stream_ports.data(), fapi::ul_pusch_params_v4::MAX_NUM_SPATIAL_STREAMS);
-}
-
-static void deserialize_pusch_params_v4(buffer_reader& r, fapi::ul_pusch_params_v4& p)
-{
-  p.cb_crc_status_request        = r.read_bool();
-  p.srs_tx_ports                 = r.read_u32();
-  p.ul_tpmi_index                = r.read_u8();
-  p.num_ul_spatial_streams_ports = r.read_u8();
-  r.read_bytes(p.ul_spatial_stream_ports.data(), fapi::ul_pusch_params_v4::MAX_NUM_SPATIAL_STREAMS);
-}
-
 void fapi_serial::serialize(buffer_writer& w, const fapi::ul_pusch_pdu& pdu)
 {
-  serialize(w, pdu.pdu_bitmap);
   serialize(w, pdu.rnti);
   w.write_u32(pdu.handle);
   serialize(w, pdu.bwp);
   serialize(w, pdu.scs);
   serialize(w, pdu.cp);
-  w.write_u16(pdu.target_code_rate);
+  w.write_float(pdu.target_code_rate);
   serialize_enum_u8(w, pdu.qam_mod_order);
   w.write_u8(pdu.mcs_index);
   serialize_enum_u8(w, pdu.mcs_table);
-  w.write_bool(pdu.transform_precoding);
   w.write_u16(pdu.nid_pusch);
   w.write_u8(pdu.num_layers);
-  w.write_u16(pdu.ul_dmrs_symb_pos);
+  serialize(w, pdu.ul_dmrs_symb_pos);
   serialize_enum_u8(w, pdu.dmrs_type);
   w.write_u16(pdu.pusch_dmrs_scrambling_id);
-  w.write_u16(pdu.pusch_dmrs_scrambling_id_complement);
-  serialize_enum_u8(w, pdu.low_papr_dmrs);
-  w.write_u16(pdu.pusch_dmrs_identity);
+
+  uint8_t tp_idx = static_cast<uint8_t>(pdu.transform_precoding.index());
+  w.write_u8(tp_idx);
+  if (tp_idx == 0) {
+    w.write_u16(std::get<fapi::ul_pusch_pdu::transform_precoding_enabled>(pdu.transform_precoding).pusch_dmrs_identity);
+  } else {
+    w.write_u8(
+        std::get<fapi::ul_pusch_pdu::transform_precoding_disabled>(pdu.transform_precoding).num_dmrs_cdm_grps_no_data);
+  }
+
   w.write_u8(pdu.nscid);
-  w.write_u8(pdu.num_dmrs_cdm_grps_no_data);
-  w.write_u16(pdu.dmrs_ports);
-  serialize_enum_u8(w, pdu.resource_alloc);
-  w.write_bytes(pdu.rb_bitmap.data(), fapi::ul_pusch_pdu::RB_BITMAP_SIZE_IN_BYTES);
-  serialize(w, pdu.vrbs);
-  serialize_enum_u8(w, pdu.vrb_to_prb_mapping);
-  w.write_bool(pdu.intra_slot_frequency_hopping);
+  serialize(w, pdu.dmrs_ports);
+  serialize(w, pdu.resource_allocation_1.vrbs);
   w.write_u16(pdu.tx_direct_current_location);
-  w.write_bool(pdu.uplink_frequency_shift_7p5kHz);
   serialize(w, pdu.symbols);
 
-  serialize_pusch_data(w, pdu.pusch_data);
-  serialize_pusch_uci(w, pdu.pusch_uci);
-  serialize_pusch_ptrs(w, pdu.pusch_ptrs);
-  serialize_pusch_dfts_ofdm(w, pdu.pusch_ofdm);
-  serialize_pusch_maintenance_v3(w, pdu.pusch_maintenance_v3);
-  serialize_pusch_params_v4(w, pdu.pusch_params_v4);
-  serialize_uci_correspondence(w, pdu.uci_correspondence);
+  if (pdu.pusch_data.has_value()) {
+    w.write_u8(1);
+    serialize_pusch_data(w, pdu.pusch_data.value());
+  } else {
+    w.write_u8(0);
+  }
+  if (pdu.pusch_uci.has_value()) {
+    w.write_u8(1);
+    serialize_pusch_uci(w, pdu.pusch_uci.value());
+  } else {
+    w.write_u8(0);
+  }
+
+  serialize_enum_u8(w, pdu.ldpc_base_graph);
+  serialize(w, pdu.tb_size_lbrm_bytes);
+
+  if (pdu.uci_correspondence.has_value()) {
+    w.write_u8(1);
+    serialize_uci_correspondence(w, pdu.uci_correspondence.value());
+  } else {
+    w.write_u8(0);
+  }
+
+  if (pdu.rapid.has_value()) {
+    w.write_u8(1);
+    w.write_u8(pdu.rapid.value());
+  } else {
+    w.write_u8(0);
+  }
+
+  if (pdu.repetitions.has_value()) {
+    w.write_u8(1);
+    w.write_u8(pdu.repetitions->tb_over_ms_num_total_slots);
+    w.write_u8(pdu.repetitions->tb_over_ms_remaining_slots);
+  } else {
+    w.write_u8(0);
+  }
 
   if (pdu.harq_id != INVALID_HARQ_ID) {
     w.write_u8(1);
@@ -238,44 +171,78 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::ul_pusch_pdu& pdu)
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::ul_pusch_pdu& pdu)
 {
-  deserialize(r, pdu.pdu_bitmap);
   deserialize(r, pdu.rnti);
   pdu.handle = r.read_u32();
   deserialize(r, pdu.bwp);
   deserialize(r, pdu.scs);
   deserialize(r, pdu.cp);
-  pdu.target_code_rate = r.read_u16();
+  pdu.target_code_rate = r.read_float();
   deserialize_enum_u8(r, pdu.qam_mod_order);
   pdu.mcs_index = r.read_u8();
   deserialize_enum_u8(r, pdu.mcs_table);
-  pdu.transform_precoding = r.read_bool();
   pdu.nid_pusch  = r.read_u16();
   pdu.num_layers = r.read_u8();
-  pdu.ul_dmrs_symb_pos = r.read_u16();
+  deserialize(r, pdu.ul_dmrs_symb_pos);
   deserialize_enum_u8(r, pdu.dmrs_type);
-  pdu.pusch_dmrs_scrambling_id            = r.read_u16();
-  pdu.pusch_dmrs_scrambling_id_complement = r.read_u16();
-  deserialize_enum_u8(r, pdu.low_papr_dmrs);
-  pdu.pusch_dmrs_identity       = r.read_u16();
-  pdu.nscid                     = r.read_u8();
-  pdu.num_dmrs_cdm_grps_no_data = r.read_u8();
-  pdu.dmrs_ports                = r.read_u16();
-  deserialize_enum_u8(r, pdu.resource_alloc);
-  r.read_bytes(pdu.rb_bitmap.data(), fapi::ul_pusch_pdu::RB_BITMAP_SIZE_IN_BYTES);
-  deserialize(r, pdu.vrbs);
-  deserialize_enum_u8(r, pdu.vrb_to_prb_mapping);
-  pdu.intra_slot_frequency_hopping  = r.read_bool();
-  pdu.tx_direct_current_location    = r.read_u16();
-  pdu.uplink_frequency_shift_7p5kHz = r.read_bool();
+  pdu.pusch_dmrs_scrambling_id = r.read_u16();
+
+  uint8_t tp_idx = r.read_u8();
+  if (tp_idx == 0) {
+    fapi::ul_pusch_pdu::transform_precoding_enabled tp;
+    tp.pusch_dmrs_identity = r.read_u16();
+    pdu.transform_precoding = tp;
+  } else {
+    fapi::ul_pusch_pdu::transform_precoding_disabled tp;
+    tp.num_dmrs_cdm_grps_no_data = r.read_u8();
+    pdu.transform_precoding = tp;
+  }
+
+  pdu.nscid = r.read_u8();
+  deserialize(r, pdu.dmrs_ports);
+  deserialize(r, pdu.resource_allocation_1.vrbs);
+  pdu.tx_direct_current_location = r.read_u16();
   deserialize(r, pdu.symbols);
 
-  deserialize_pusch_data(r, pdu.pusch_data);
-  deserialize_pusch_uci(r, pdu.pusch_uci);
-  deserialize_pusch_ptrs(r, pdu.pusch_ptrs);
-  deserialize_pusch_dfts_ofdm(r, pdu.pusch_ofdm);
-  deserialize_pusch_maintenance_v3(r, pdu.pusch_maintenance_v3);
-  deserialize_pusch_params_v4(r, pdu.pusch_params_v4);
-  deserialize_uci_correspondence(r, pdu.uci_correspondence);
+  if (r.read_u8()) {
+    fapi::ul_pusch_data d{};
+    deserialize_pusch_data(r, d);
+    pdu.pusch_data = d;
+  } else {
+    pdu.pusch_data = std::nullopt;
+  }
+  if (r.read_u8()) {
+    fapi::ul_pusch_uci u{};
+    deserialize_pusch_uci(r, u);
+    pdu.pusch_uci = u;
+  } else {
+    pdu.pusch_uci = std::nullopt;
+  }
+
+  deserialize_enum_u8(r, pdu.ldpc_base_graph);
+  deserialize(r, pdu.tb_size_lbrm_bytes);
+
+  if (r.read_u8()) {
+    fapi::uci_part1_to_part2_correspondence corr{};
+    deserialize_uci_correspondence(r, corr);
+    pdu.uci_correspondence = corr;
+  } else {
+    pdu.uci_correspondence = std::nullopt;
+  }
+
+  if (r.read_u8()) {
+    pdu.rapid = r.read_u8();
+  } else {
+    pdu.rapid = std::nullopt;
+  }
+
+  if (r.read_u8()) {
+    fapi::ul_pusch_pdu::tti_bundling tb{};
+    tb.tb_over_ms_num_total_slots = r.read_u8();
+    tb.tb_over_ms_remaining_slots = r.read_u8();
+    pdu.repetitions = tb;
+  } else {
+    pdu.repetitions = std::nullopt;
+  }
 
   uint8_t has_ctx = r.read_u8();
   if (has_ctx) {
@@ -293,30 +260,76 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::ul_pucch_pdu& pdu)
   serialize(w, pdu.bwp);
   serialize(w, pdu.scs);
   serialize(w, pdu.cp);
-  serialize_enum_u8(w, pdu.format_type);
-  serialize_enum_u8(w, pdu.multi_slot_tx_indicator);
-  w.write_bool(pdu.pi2_bpsk);
   serialize(w, pdu.prbs);
   serialize(w, pdu.symbols);
-  w.write_bool(pdu.intra_slot_frequency_hopping);
-  w.write_u16(pdu.second_hop_prb);
-  serialize_enum_u8(w, pdu.pucch_grp_hopping);
-  w.write_u8(pdu.reserved);
-  w.write_u16(pdu.nid_pucch_hopping);
-  w.write_u16(pdu.initial_cyclic_shift);
-  w.write_u16(pdu.nid_pucch_scrambling);
-  w.write_u8(pdu.time_domain_occ_index);
-  w.write_u8(pdu.pre_dft_occ_idx);
-  w.write_u8(pdu.pre_dft_occ_len);
-  w.write_bool(pdu.add_dmrs_flag);
-  w.write_u16(pdu.nid0_pucch_dmrs_scrambling);
-  w.write_u8(pdu.m0_pucch_dmrs_cyclic_shift);
-  w.write_u8(pdu.sr_bit_len);
-  w.write_u16(pdu.bit_len_harq);
-  w.write_u16(pdu.csi_part1_bit_length);
-  w.write_u8(pdu.pucch_maintenance_v3.max_code_rate);
-  w.write_u8(pdu.pucch_maintenance_v3.ul_bwp_id);
-  serialize_uci_correspondence(w, pdu.uci_correspondence);
+  if (pdu.second_hop_prb.has_value()) {
+    w.write_u8(1);
+    w.write_u16(pdu.second_hop_prb.value());
+  } else {
+    w.write_u8(0);
+  }
+  serialize_enum_u8(w, pdu.multi_slot_tx_indicator);
+
+  uint8_t format_idx = static_cast<uint8_t>(pdu.format.index());
+  w.write_u8(format_idx);
+  switch (format_idx) {
+    case 1: {
+      const auto& f = std::get<fapi::ul_pucch_pdu_format_0>(pdu.format);
+      w.write_u16(f.nid_pucch_hopping);
+      w.write_u16(f.initial_cyclic_shift);
+      w.write_bool(f.sr_present);
+      serialize(w, f.bit_len_harq);
+      break;
+    }
+    case 2: {
+      const auto& f = std::get<fapi::ul_pucch_pdu_format_1>(pdu.format);
+      w.write_u16(f.nid_pucch_hopping);
+      w.write_u16(f.initial_cyclic_shift);
+      w.write_u8(f.time_domain_occ_index);
+      w.write_bool(f.sr_present);
+      serialize(w, f.bit_len_harq);
+      break;
+    }
+    case 3: {
+      const auto& f = std::get<fapi::ul_pucch_pdu_format_2>(pdu.format);
+      w.write_u16(f.nid_pucch_scrambling);
+      w.write_u16(f.nid0_pucch_dmrs_scrambling);
+      serialize_enum_u8(w, f.sr_bit_len);
+      serialize(w, f.csi_part1_bit_length);
+      serialize(w, f.bit_len_harq);
+      break;
+    }
+    case 4: {
+      const auto& f = std::get<fapi::ul_pucch_pdu_format_3>(pdu.format);
+      w.write_bool(f.pi2_bpsk);
+      w.write_u16(f.nid_pucch_hopping);
+      w.write_u16(f.nid_pucch_scrambling);
+      w.write_bool(f.add_dmrs_flag);
+      w.write_u16(f.nid0_pucch_dmrs_scrambling);
+      w.write_u8(f.m0_pucch_dmrs_cyclic_shift);
+      serialize_enum_u8(w, f.sr_bit_len);
+      serialize(w, f.csi_part1_bit_length);
+      serialize(w, f.bit_len_harq);
+      break;
+    }
+    case 5: {
+      const auto& f = std::get<fapi::ul_pucch_pdu_format_4>(pdu.format);
+      w.write_bool(f.pi2_bpsk);
+      w.write_u16(f.nid_pucch_hopping);
+      w.write_u16(f.nid_pucch_scrambling);
+      w.write_u8(f.pre_dft_occ_idx);
+      w.write_u8(f.pre_dft_occ_len);
+      w.write_bool(f.add_dmrs_flag);
+      w.write_u16(f.nid0_pucch_dmrs_scrambling);
+      w.write_u8(f.m0_pucch_dmrs_cyclic_shift);
+      serialize_enum_u8(w, f.sr_bit_len);
+      serialize(w, f.csi_part1_bit_length);
+      serialize(w, f.bit_len_harq);
+      break;
+    }
+    default:
+      break;
+  }
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::ul_pucch_pdu& pdu)
@@ -326,30 +339,80 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::ul_pucch_pdu& pdu)
   deserialize(r, pdu.bwp);
   deserialize(r, pdu.scs);
   deserialize(r, pdu.cp);
-  deserialize_enum_u8(r, pdu.format_type);
-  deserialize_enum_u8(r, pdu.multi_slot_tx_indicator);
-  pdu.pi2_bpsk = r.read_bool();
   deserialize(r, pdu.prbs);
   deserialize(r, pdu.symbols);
-  pdu.intra_slot_frequency_hopping = r.read_bool();
-  pdu.second_hop_prb               = r.read_u16();
-  deserialize_enum_u8(r, pdu.pucch_grp_hopping);
-  pdu.reserved              = r.read_u8();
-  pdu.nid_pucch_hopping     = r.read_u16();
-  pdu.initial_cyclic_shift  = r.read_u16();
-  pdu.nid_pucch_scrambling  = r.read_u16();
-  pdu.time_domain_occ_index = r.read_u8();
-  pdu.pre_dft_occ_idx       = r.read_u8();
-  pdu.pre_dft_occ_len       = r.read_u8();
-  pdu.add_dmrs_flag         = r.read_bool();
-  pdu.nid0_pucch_dmrs_scrambling = r.read_u16();
-  pdu.m0_pucch_dmrs_cyclic_shift = r.read_u8();
-  pdu.sr_bit_len            = r.read_u8();
-  pdu.bit_len_harq          = r.read_u16();
-  pdu.csi_part1_bit_length  = r.read_u16();
-  pdu.pucch_maintenance_v3.max_code_rate = r.read_u8();
-  pdu.pucch_maintenance_v3.ul_bwp_id     = r.read_u8();
-  deserialize_uci_correspondence(r, pdu.uci_correspondence);
+  if (r.read_u8()) {
+    pdu.second_hop_prb = r.read_u16();
+  } else {
+    pdu.second_hop_prb = std::nullopt;
+  }
+  deserialize_enum_u8(r, pdu.multi_slot_tx_indicator);
+
+  uint8_t format_idx = r.read_u8();
+  switch (format_idx) {
+    case 1: {
+      fapi::ul_pucch_pdu_format_0 f{};
+      f.nid_pucch_hopping    = r.read_u16();
+      f.initial_cyclic_shift = r.read_u16();
+      f.sr_present           = r.read_bool();
+      deserialize(r, f.bit_len_harq);
+      pdu.format = f;
+      break;
+    }
+    case 2: {
+      fapi::ul_pucch_pdu_format_1 f{};
+      f.nid_pucch_hopping     = r.read_u16();
+      f.initial_cyclic_shift  = r.read_u16();
+      f.time_domain_occ_index = r.read_u8();
+      f.sr_present            = r.read_bool();
+      deserialize(r, f.bit_len_harq);
+      pdu.format = f;
+      break;
+    }
+    case 3: {
+      fapi::ul_pucch_pdu_format_2 f{};
+      f.nid_pucch_scrambling       = r.read_u16();
+      f.nid0_pucch_dmrs_scrambling = r.read_u16();
+      deserialize_enum_u8(r, f.sr_bit_len);
+      deserialize(r, f.csi_part1_bit_length);
+      deserialize(r, f.bit_len_harq);
+      pdu.format = f;
+      break;
+    }
+    case 4: {
+      fapi::ul_pucch_pdu_format_3 f{};
+      f.pi2_bpsk                   = r.read_bool();
+      f.nid_pucch_hopping          = r.read_u16();
+      f.nid_pucch_scrambling       = r.read_u16();
+      f.add_dmrs_flag              = r.read_bool();
+      f.nid0_pucch_dmrs_scrambling = r.read_u16();
+      f.m0_pucch_dmrs_cyclic_shift = r.read_u8();
+      deserialize_enum_u8(r, f.sr_bit_len);
+      deserialize(r, f.csi_part1_bit_length);
+      deserialize(r, f.bit_len_harq);
+      pdu.format = f;
+      break;
+    }
+    case 5: {
+      fapi::ul_pucch_pdu_format_4 f{};
+      f.pi2_bpsk                   = r.read_bool();
+      f.nid_pucch_hopping          = r.read_u16();
+      f.nid_pucch_scrambling       = r.read_u16();
+      f.pre_dft_occ_idx            = r.read_u8();
+      f.pre_dft_occ_len            = r.read_u8();
+      f.add_dmrs_flag              = r.read_bool();
+      f.nid0_pucch_dmrs_scrambling = r.read_u16();
+      f.m0_pucch_dmrs_cyclic_shift = r.read_u8();
+      deserialize_enum_u8(r, f.sr_bit_len);
+      deserialize(r, f.csi_part1_bit_length);
+      deserialize(r, f.bit_len_harq);
+      pdu.format = f;
+      break;
+    }
+    default:
+      pdu.format = std::monostate{};
+      break;
+  }
 }
 
 
@@ -412,32 +475,59 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::ul_srs_pdu& pdu)
 
 void fapi_serial::serialize(buffer_writer& w, const fapi::ul_tti_request_pdu& pdu)
 {
-  serialize_enum_u16(w, pdu.pdu_type);
-  w.write_u16(pdu.pdu_size);
-  serialize(w, pdu.prach_pdu);
-  serialize(w, pdu.pusch_pdu);
-  serialize(w, pdu.pucch_pdu);
-  serialize(w, pdu.srs_pdu);
+  uint8_t pdu_idx = static_cast<uint8_t>(pdu.pdu.index());
+  w.write_u8(pdu_idx);
+  switch (pdu_idx) {
+    case 0:
+      serialize(w, std::get<fapi::ul_prach_pdu>(pdu.pdu));
+      break;
+    case 1:
+      serialize(w, std::get<fapi::ul_pusch_pdu>(pdu.pdu));
+      break;
+    case 2:
+      serialize(w, std::get<fapi::ul_pucch_pdu>(pdu.pdu));
+      break;
+    default:
+      serialize(w, std::get<fapi::ul_srs_pdu>(pdu.pdu));
+      break;
+  }
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::ul_tti_request_pdu& pdu)
 {
-  deserialize_enum_u16(r, pdu.pdu_type);
-  pdu.pdu_size = r.read_u16();
-  deserialize(r, pdu.prach_pdu);
-  deserialize(r, pdu.pusch_pdu);
-  deserialize(r, pdu.pucch_pdu);
-  deserialize(r, pdu.srs_pdu);
+  uint8_t pdu_idx = r.read_u8();
+  switch (pdu_idx) {
+    case 0: {
+      fapi::ul_prach_pdu p{};
+      deserialize(r, p);
+      pdu.pdu = std::move(p);
+      break;
+    }
+    case 1: {
+      fapi::ul_pusch_pdu p{};
+      deserialize(r, p);
+      pdu.pdu = std::move(p);
+      break;
+    }
+    case 2: {
+      fapi::ul_pucch_pdu p{};
+      deserialize(r, p);
+      pdu.pdu = std::move(p);
+      break;
+    }
+    default: {
+      fapi::ul_srs_pdu p{};
+      deserialize(r, p);
+      pdu.pdu = std::move(p);
+      break;
+    }
+  }
 }
 
 
 void fapi_serial::serialize(buffer_writer& w, const fapi::ul_tti_request& msg)
 {
   serialize(w, msg.slot);
-  for (unsigned i = 0; i < fapi::ul_tti_request::MAX_NUM_UL_TYPES; ++i) {
-    w.write_u16(msg.num_pdus_of_each_type[i]);
-  }
-  w.write_u16(msg.num_groups);
   uint16_t count = static_cast<uint16_t>(msg.pdus.size());
   w.write_u16(count);
   for (uint16_t i = 0; i < count; ++i) {
@@ -448,10 +538,6 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::ul_tti_request& msg)
 void fapi_serial::deserialize(buffer_reader& r, fapi::ul_tti_request& msg)
 {
   deserialize(r, msg.slot);
-  for (unsigned i = 0; i < fapi::ul_tti_request::MAX_NUM_UL_TYPES; ++i) {
-    msg.num_pdus_of_each_type[i] = r.read_u16();
-  }
-  msg.num_groups = r.read_u16();
   uint16_t count = r.read_u16();
   msg.pdus.clear();
   for (uint16_t i = 0; i < count; ++i) {

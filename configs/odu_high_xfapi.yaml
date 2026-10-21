@@ -54,6 +54,9 @@ cell_cfg:
     nof_ul_slots: 1
     nof_ul_symbols: 4
 
+  pucch:
+    f2_max_payload: 11
+
   pusch:
     p0_nominal_with_grant: -96
     msg3_delta_preamble: 2
@@ -107,11 +110,11 @@ fapi_split_l2:
   #       set to 1 so odu_high attaches as MASTER on pair 1.
   #   - Two-host XFAPI split (XFAPI-L2 is PRIMARY/SLAVE on a single pair):
   #       set to 0; the host-local memzone only has one pair.
-  xsm_pair_index: 0
+  xsm_pair_index: 1
   # DPDK EAL file-prefix and proc-type. Defaults below match the single-host
   # XFAPI bridge (XFAPI is PRIMARY on file-prefix=gnb0, this binary attaches
   # as SECONDARY). For the two-host XFAPI split mode on the L2 server, set:
   #   xsm_file_prefix: gnb0_l2   # match XFAPI-L2's --file-prefix
   #   dpdk_proc_type:  secondary # XFAPI-L2 is PRIMARY there
-  xsm_file_prefix: gnb0_l2
+  xsm_file_prefix: gnb0
   dpdk_proc_type: secondary

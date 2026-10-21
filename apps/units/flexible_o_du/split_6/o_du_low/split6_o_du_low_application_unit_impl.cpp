@@ -9,6 +9,7 @@
 #include "apps/units/flexible_o_du/o_du_low/du_low_config_yaml_writer.h"
 #include "apps/units/flexible_o_du/split_7_2/helpers/ru_ofh_config_translator.h"
 #include "apps/units/flexible_o_du/split_7_2/helpers/ru_ofh_config_yaml_writer.h"
+#include "apps/units/flexible_o_du/split_8/helpers/ru_sdr_config.h"
 #include "apps/units/flexible_o_du/split_8/helpers/ru_sdr_config_translator.h"
 #include "apps/units/flexible_o_du/split_8/helpers/ru_sdr_config_yaml_writer.h"
 #include "fapi_adaptor/phy_fapi_p5_sector_operation_request_adaptor.h"
@@ -73,10 +74,19 @@ void split6_o_du_low_application_unit_impl::dump_config(YAML::Node& node) const
   }
 }
 
+bool split6_o_du_low_application_unit_impl::ru_requires_dpdk_ethernet_port() const
+{
+  return std::holds_alternative<ru_ofh_unit_parsed_config>(unit_cfg.ru_cfg);
+}
+
 void split6_o_du_low_application_unit_impl::fill_worker_manager_config(worker_manager_config& config)
 {
-  // Split 6 always runs in non blocking mode.
+  // A self-paced radio drives the lower PHY from its socket rather than from a clock, so it
+  // needs the sequential thread profile. Real radios and fronthaul RUs stay non blocking.
   bool is_blocking_mode_enable = false;
+  if (auto* ru_sdr_blocking = std::get_if<ru_sdr_unit_config>(&unit_cfg.ru_cfg)) {
+    is_blocking_mode_enable = is_blocking_radio_driver(ru_sdr_blocking->device_driver);
+  }
   plugin->fill_worker_manager_config(config);
 
   config.config_affinities.resize(split6_du_low::NOF_CELLS_SUPPORTED);

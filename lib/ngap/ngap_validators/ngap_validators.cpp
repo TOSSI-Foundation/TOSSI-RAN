@@ -94,7 +94,7 @@ ocudu::ocucp::verify_pdu_session_resource_setup_request(const ngap_pdu_session_r
                               pdu_session_item.s_nssai.sst.value(),
                               pdu_session_item.s_nssai.sd.value());
         if (failed_psis.emplace(pdu_session_item.pdu_session_id).second) {
-          cu_cp_pdu_session_res_setup_failed_item failed_item;
+          ngap_pdu_session_res_setup_failed_item failed_item;
           failed_item.pdu_session_id              = pdu_session_item.pdu_session_id;
           failed_item.unsuccessful_transfer.cause = ngap_cause_radio_network_t::slice_not_supported;
           verification_outcome.response.pdu_session_res_failed_to_setup_items.emplace(pdu_session_item.pdu_session_id,

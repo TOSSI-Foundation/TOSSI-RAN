@@ -3,7 +3,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "cell_scheduler.h"
-#include "logging/scheduler_metrics_handler.h"
+#include "logging/cell_metrics_handler.h"
 #include "ocudu/scheduler/scheduler_metrics.h"
 
 using namespace ocudu;

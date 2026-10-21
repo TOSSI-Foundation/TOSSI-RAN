@@ -40,6 +40,20 @@ inline void deserialize(buffer_reader& r, rnti_t& rnti) { rnti = static_cast<rnt
 inline void serialize(buffer_writer& w, harq_id_t h) { w.write_u8(static_cast<uint8_t>(h)); }
 inline void deserialize(buffer_reader& r, harq_id_t& h) { h = static_cast<harq_id_t>(r.read_u8()); }
 
+/// Serialize uint8_t/uint16_t/uint32_t (for use inside generic helpers like serialize_optional).
+inline void serialize(buffer_writer& w, uint8_t v) { w.write_u8(v); }
+inline void deserialize(buffer_reader& r, uint8_t& v) { v = r.read_u8(); }
+inline void serialize(buffer_writer& w, uint16_t v) { w.write_u16(v); }
+inline void deserialize(buffer_reader& r, uint16_t& v) { v = r.read_u16(); }
+inline void serialize(buffer_writer& w, uint32_t v) { w.write_u32(v); }
+inline void deserialize(buffer_reader& r, uint32_t& v) { v = r.read_u32(); }
+
+/// Serialize float/double.
+inline void serialize(buffer_writer& w, float f) { w.write_float(f); }
+inline void deserialize(buffer_reader& r, float& f) { f = r.read_float(); }
+inline void serialize(buffer_writer& w, double d) { w.write_double(d); }
+inline void deserialize(buffer_reader& r, double& d) { d = r.read_double(); }
+
 /// Serialize units::bytes (wraps unsigned).
 inline void serialize(buffer_writer& w, units::bytes b) { w.write_u32(b.value()); }
 inline void deserialize(buffer_reader& r, units::bytes& b) { b = units::bytes(r.read_u32()); }
@@ -54,7 +68,7 @@ inline void serialize(buffer_writer& w, slot_point sp)
   if (sp.valid()) {
     w.write_u8(1); // valid flag
     w.write_u8(static_cast<uint8_t>(sp.numerology()));
-    w.write_u32(sp.to_uint());
+    w.write_u32(sp.count());
   } else {
     w.write_u8(0); // invalid
   }
@@ -81,7 +95,7 @@ inline void deserialize(buffer_reader& r, slot_point& sp)
 inline void serialize(buffer_writer& w, const slot_point_extended& sp)
 {
   w.write_u8(static_cast<uint8_t>(sp.numerology()));
-  w.write_u32(sp.to_uint());
+  w.write_u32(sp.count());
 }
 
 inline void deserialize(buffer_reader& r, slot_point_extended& sp)

@@ -7,10 +7,13 @@ if (NOT DISABLE_MBEDTLS AND NOT DISABLE_SCTP)
     add_subdirectory(cu)
     add_subdirectory(cu_cp)
     add_subdirectory(cu_up)
-    # apps/du_low must precede apps/du so apps/du can link its odu_low_fapi
-    # target (FAPI split L1 binary) against odu_low_base defined in apps/du_low.
+    # apps/du_low and apps/du define odu_low_base / odu_base, which the FAPI
+    # split binaries in apps/fapi_split link against.
     add_subdirectory(du_low)
     add_subdirectory(du)
+    if (DU_SPLIT_TYPE STREQUAL "SPLIT_FAPI")
+        add_subdirectory(fapi_split)
+    endif ()
     add_subdirectory(gnb)
 endif ()
 add_subdirectory(examples)

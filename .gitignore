@@ -9,6 +9,7 @@
 /utils/gdb/python/ocudu/__pycache__
 /build
 /build_ntn
+/build_fapi
 
 __pycache__/
 

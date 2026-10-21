@@ -1,9 +1,8 @@
 #include "split6_plugin_xsm.h"
 
-#include "apps/du/fapi_xsm_proxy.h"
-#include "apps/du/fapi_xsm_transport.h"
+#include "apps/fapi_split/fapi_xsm_proxy.h"
+#include "apps/fapi_split/fapi_xsm_transport.h"
 #include "apps/units/flexible_o_du/o_du_unit.h"
-#include "ocudu/du/du_high/du_high_configuration.h"
 #include "ocudu/fapi_adaptor/phy/p5/phy_fapi_p5_sector_adaptor.h"
 #include "ocudu/fapi_adaptor/phy/p7/phy_fapi_p7_sector_adaptor.h"
 #include "ocudu/fapi_adaptor/phy/phy_fapi_adaptor.h"
@@ -71,8 +70,8 @@ private:
 } // namespace
 
 std::unique_ptr<fapi_adaptor::phy_fapi_adaptor>
-split6_plugin_xsm::create_fapi_adaptor(const odu::du_high_configuration& /*du_high_cfg*/,
-                                       const o_du_unit_dependencies&     dependencies)
+split6_plugin_xsm::create_fapi_adaptor(const fapi_adaptor::split6_o_du_low_fapi_adaptor_configuration& /*fapi_cfg*/,
+                                       const o_du_unit_dependencies&                                   dependencies)
 {
   if (dependencies.xsm_transport == nullptr) {
     return nullptr;

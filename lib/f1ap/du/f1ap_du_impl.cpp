@@ -394,8 +394,8 @@ f1ap_du_impl::handle_ue_context_modification_required(const f1ap_ue_context_modi
   f1ap_message f1ap_msg;
   f1ap_msg.pdu.set_init_msg().load_info_obj(ASN1_F1AP_ID_UE_CONTEXT_MOD_REQUIRED);
   auto& mod_req              = f1ap_msg.pdu.init_msg().value.ue_context_mod_required();
-  mod_req->gnb_du_ue_f1ap_id = gnb_du_ue_f1ap_id_to_uint(ue->context.gnb_du_ue_f1ap_id);
-  mod_req->gnb_cu_ue_f1ap_id = gnb_cu_ue_f1ap_id_to_uint(ue->context.gnb_cu_ue_f1ap_id);
+  mod_req->gnb_du_ue_f1ap_id = static_cast<uint64_t>(ue->context.gnb_du_ue_f1ap_id);
+  mod_req->gnb_cu_ue_f1ap_id = static_cast<uint64_t>(ue->context.gnb_cu_ue_f1ap_id);
 
   // TS 38.473 §9.3.1
   mod_req->du_to_cu_rrc_info_present         = true;

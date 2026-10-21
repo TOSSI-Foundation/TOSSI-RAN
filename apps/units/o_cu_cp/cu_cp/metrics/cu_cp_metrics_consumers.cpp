@@ -42,7 +42,7 @@ static nlohmann::json build_neighbours_json(const cu_cp_unit_mobility_config& cf
           nc["tac"] = *it->tac;
         }
         if (it->band.has_value()) {
-          nc["band"] = nr_band_to_uint(*it->band);
+          nc["band"] = static_cast<unsigned>(*it->band);
         }
       }
       ncells.push_back(std::move(nc));

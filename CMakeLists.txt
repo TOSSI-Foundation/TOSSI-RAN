@@ -61,7 +61,25 @@ option(ENABLE_UBSAN_MIN      "Enable clang sanitizer minimal runtime"       OFF)
 option(ENABLE_RTSAN          "Enable clang real-time sanitizer"             OFF)
 option(ENABLE_GCOV           "Enable code coverage"                         OFF)
 option(ENABLE_BACKWARD       "Enable backward"                              ON)
-option(ENABLE_XSM_FAPI_SPLIT "Enable xSM shared memory IPC for FAPI split"  ON)
+# Which DU split to build by default. SPLIT_FAPI builds apps/fapi_split
+# (odu_high + odu_low over xSM shared memory); every other value builds the
+# monolithic DU binaries in apps/du and pulls in no xSM/DPDK dependency.
+set(DU_SPLIT_TYPE "DYNAMIC" CACHE STRING "DU split to build: DYNAMIC, SPLIT_6, SPLIT_7_2, SPLIT_8, SPLIT_FAPI")
+set(DU_SPLIT_TYPES DYNAMIC SPLIT_6 SPLIT_7_2 SPLIT_8 SPLIT_FAPI)
+set_property(CACHE DU_SPLIT_TYPE PROPERTY STRINGS ${DU_SPLIT_TYPES})
+if (NOT DU_SPLIT_TYPE IN_LIST DU_SPLIT_TYPES)
+    message(FATAL_ERROR "DU_SPLIT_TYPE must be one of: ${DU_SPLIT_TYPES} (got '${DU_SPLIT_TYPE}')")
+endif ()
+
+# xSM shared-memory IPC exists only for the FAPI split. Defined globally so the
+# ENABLE_XSM_FAPI_SPLIT-conditional members of o_du_unit.h have the same layout
+# in every translation unit.
+if (DU_SPLIT_TYPE STREQUAL "SPLIT_FAPI")
+    set(ENABLE_XSM_FAPI_SPLIT ON)
+    add_compile_definitions(ENABLE_XSM_FAPI_SPLIT)
+else ()
+    set(ENABLE_XSM_FAPI_SPLIT OFF)
+endif ()
 option(ENABLE_UHD            "Enable UHD"                                   ON)
 option(ENABLE_SIDEKIQ        "Enable Sidekiq"                               ON)
 option(ENABLE_ZEROMQ         "Enable ZeroMQ"                                ON)
@@ -679,8 +697,6 @@ endif ()
 # COPYRIGHTS.txt for parse_copyright_file() to pick up, so it is added to the SBOM here.
 if (ENABLE_SCHEDTRACE)
     set(FLATBUFFERS_VERSION "25.12.19")
-
-if(SCTP_FOUND)
     sbom_add(
         PACKAGE            "FlatBuffers"
         DOWNLOAD_LOCATION  "https://github.com/google/flatbuffers"
@@ -689,6 +705,16 @@ if(SCTP_FOUND)
         VERSION            ${FLATBUFFERS_VERSION}
     )
 endif (ENABLE_SCHEDTRACE)
+
+if(SCTP_FOUND)
+    sbom_add(
+        PACKAGE            "SCTP"
+        DOWNLOAD_LOCATION  "https://www.sctp.org/"
+        SUPPLIER           "SCTP project"
+        LICENSE            "BSD-3-Clause"
+        VERSION            ${PC_SCTP_VERSION}
+    )
+endif (SCTP_FOUND)
 
 find_package(Eigen3 NO_MODULE)
 if (Eigen3_FOUND)

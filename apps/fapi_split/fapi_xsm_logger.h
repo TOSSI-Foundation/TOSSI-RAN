@@ -125,8 +125,8 @@ inline void log_fapi(fapi_xsm_dir d, const fapi::dl_tti_request& m, uint32_t sz)
 inline void log_fapi(fapi_xsm_dir d, const fapi::ul_tti_request& m, uint32_t sz)
 {
   char buf[128];
-  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu groups=%u",
-                m.slot.sfn(), m.slot.slot_index(), m.pdus.size(), m.num_groups);
+  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu",
+                m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
   fapi_xsm_log_concise(d, fapi_serial::fapi_msg_type::UL_TTI_REQUEST, sz, buf);
 }
 
@@ -149,40 +149,35 @@ inline void log_fapi(fapi_xsm_dir d, const fapi::tx_data_request& m, uint32_t sz
 inline void log_fapi(fapi_xsm_dir d, const fapi::rx_data_indication& m, uint32_t sz)
 {
   char buf[96];
-  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu",
-                m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
+  std::snprintf(buf, sizeof(buf), "slot=%u.%u", m.slot.sfn(), m.slot.slot_index());
   fapi_xsm_log_concise(d, fapi_serial::fapi_msg_type::RX_DATA_INDICATION, sz, buf);
 }
 
 inline void log_fapi(fapi_xsm_dir d, const fapi::crc_indication& m, uint32_t sz)
 {
   char buf[96];
-  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu",
-                m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
+  std::snprintf(buf, sizeof(buf), "slot=%u.%u", m.slot.sfn(), m.slot.slot_index());
   fapi_xsm_log_concise(d, fapi_serial::fapi_msg_type::CRC_INDICATION, sz, buf);
 }
 
 inline void log_fapi(fapi_xsm_dir d, const fapi::uci_indication& m, uint32_t sz)
 {
   char buf[96];
-  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu",
-                m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
+  std::snprintf(buf, sizeof(buf), "slot=%u.%u", m.slot.sfn(), m.slot.slot_index());
   fapi_xsm_log_concise(d, fapi_serial::fapi_msg_type::UCI_INDICATION, sz, buf);
 }
 
 inline void log_fapi(fapi_xsm_dir d, const fapi::srs_indication& m, uint32_t sz)
 {
   char buf[96];
-  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu",
-                m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
+  std::snprintf(buf, sizeof(buf), "slot=%u.%u", m.slot.sfn(), m.slot.slot_index());
   fapi_xsm_log_concise(d, fapi_serial::fapi_msg_type::SRS_INDICATION, sz, buf);
 }
 
 inline void log_fapi(fapi_xsm_dir d, const fapi::rach_indication& m, uint32_t sz)
 {
   char buf[96];
-  std::snprintf(buf, sizeof(buf), "slot=%u.%u pdus=%zu",
-                m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
+  std::snprintf(buf, sizeof(buf), "slot=%u.%u", m.slot.sfn(), m.slot.slot_index());
   fapi_xsm_log_concise(d, fapi_serial::fapi_msg_type::RACH_INDICATION, sz, buf);
 }
 
@@ -271,28 +266,25 @@ inline void log_fapi_verbose(const fapi::dl_tti_request& m)
   XSM_VERBOSE_PRINTF("[FAPI-XSM verbose] dl_tti_request: sfn=%u slot=%u nof_pdus=%zu\n",
               m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
   for (size_t i = 0; i < m.pdus.size(); ++i) {
-    XSM_VERBOSE_PRINTF("  pdu[%zu]: type=%u\n", i, static_cast<unsigned>(m.pdus[i].pdu_type));
+    XSM_VERBOSE_PRINTF("  pdu[%zu]: type=%zu\n", i, m.pdus[i].pdu.index());
   }
 }
 
 inline void log_fapi_verbose(const fapi::ul_tti_request& m)
 {
   if (!fapi_xsm_verbose_logging) return;
-  XSM_VERBOSE_PRINTF("[FAPI-XSM verbose] ul_tti_request: sfn=%u slot=%u pdus=%zu num_groups=%u\n",
-              m.slot.sfn(), m.slot.slot_index(), m.pdus.size(), m.num_groups);
+  XSM_VERBOSE_PRINTF("[FAPI-XSM verbose] ul_tti_request: sfn=%u slot=%u pdus=%zu\n",
+              m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
 }
 
 inline void log_fapi_verbose(const fapi::rx_data_indication& m)
 {
   if (!fapi_xsm_verbose_logging) return;
-  XSM_VERBOSE_PRINTF("[FAPI-XSM verbose] rx_data_indication: sfn=%u slot=%u pdus=%zu\n",
-              m.slot.sfn(), m.slot.slot_index(), m.pdus.size());
-  for (size_t i = 0; i < m.pdus.size(); ++i) {
-    XSM_VERBOSE_PRINTF("  pdu[%zu]: rnti=0x%04x harq=%u tb_size=%zuB\n", i,
-                static_cast<unsigned>(m.pdus[i].rnti),
-                static_cast<unsigned>(m.pdus[i].harq_id),
-                m.pdus[i].transport_block.size());
-  }
+  XSM_VERBOSE_PRINTF("[FAPI-XSM verbose] rx_data_indication: sfn=%u slot=%u rnti=0x%04x harq=%u tb_size=%zuB\n",
+              m.slot.sfn(), m.slot.slot_index(),
+              static_cast<unsigned>(m.pdu.rnti),
+              static_cast<unsigned>(m.pdu.harq_id),
+              m.pdu.transport_block.size());
 }
 
 template <typename T>

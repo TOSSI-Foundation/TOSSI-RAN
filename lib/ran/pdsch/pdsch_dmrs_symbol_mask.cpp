@@ -3,6 +3,9 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "ocudu/ran/pdsch/pdsch_dmrs_symbol_mask.h"
+#include "ocudu/ran/frame_types.h"
+#include "ocudu/support/ocudu_assert.h"
+#include <array>
 
 using namespace ocudu;
 

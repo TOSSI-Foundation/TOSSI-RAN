@@ -1,7 +1,7 @@
 #include "split6_o_du_low_plugin_xsm.h"
 
-#include "apps/du/fapi_xsm_proxy.h"
-#include "apps/du/fapi_xsm_transport.h"
+#include "apps/fapi_split/fapi_xsm_proxy.h"
+#include "apps/fapi_split/fapi_xsm_transport.h"
 #include "ocudu/fapi/common/error_indication_notifier.h"
 #include "ocudu/fapi/p5/p5_responses_notifier.h"
 #include "ocudu/fapi/p7/p7_indications_notifier.h"

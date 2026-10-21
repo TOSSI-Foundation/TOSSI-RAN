@@ -122,7 +122,7 @@ std::optional<uint64_t> ngap_repository::handle_amf_ue_id_lookup(cu_cp_ue_index_
   for (auto& ngap : ngap_db) {
     amf_ue_id_t amf_ue_id = ngap.second.ngap->get_ngap_ue_id_translator().get_amf_ue_id(ue_index);
     if (amf_ue_id != amf_ue_id_t::invalid) {
-      return amf_ue_id_to_uint(amf_ue_id);
+      return static_cast<uint64_t>(amf_ue_id);
     }
   }
   return std::nullopt;

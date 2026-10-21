@@ -30,17 +30,12 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::carrier_config& cfg)
 {
   w.write_u16(cfg.dl_bandwidth);
   w.write_u32(cfg.dl_f_ref_arfcn);
-  w.write_array_u16<5>(cfg.dl_k0);
-  w.write_array_u16<5>(cfg.dl_grid_size);
+  w.write_u16(cfg.dl_grid_size);
   w.write_u16(cfg.num_tx_ant);
   w.write_u16(cfg.ul_bandwidth);
   w.write_u32(cfg.ul_f_ref_arfcn);
-  w.write_array_u16<5>(cfg.ul_k0);
-  w.write_array_u16<5>(cfg.ul_grid_size);
+  w.write_u16(cfg.ul_grid_size);
   w.write_u16(cfg.num_rx_ant);
-  w.write_u8(cfg.freq_shift_7p5kHz);
-  w.write_u8(cfg.power_profile);
-  w.write_u8(cfg.power_offset_rs_index);
   serialize_enum_u8(w, cfg.dmrs_typeA_pos);
 }
 
@@ -48,17 +43,12 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::carrier_config& cfg)
 {
   cfg.dl_bandwidth = r.read_u16();
   cfg.dl_f_ref_arfcn = r.read_u32();
-  r.read_array_u16<5>(cfg.dl_k0);
-  r.read_array_u16<5>(cfg.dl_grid_size);
+  cfg.dl_grid_size = r.read_u16();
   cfg.num_tx_ant = r.read_u16();
   cfg.ul_bandwidth = r.read_u16();
   cfg.ul_f_ref_arfcn = r.read_u32();
-  r.read_array_u16<5>(cfg.ul_k0);
-  r.read_array_u16<5>(cfg.ul_grid_size);
+  cfg.ul_grid_size = r.read_u16();
   cfg.num_rx_ant = r.read_u16();
-  cfg.freq_shift_7p5kHz = r.read_u8();
-  cfg.power_profile = r.read_u8();
-  cfg.power_offset_rs_index = r.read_u8();
   deserialize_enum_u8(r, cfg.dmrs_typeA_pos);
 }
 
@@ -179,8 +169,11 @@ void fapi_serial::serialize(buffer_writer& w, const ssb_configuration& cfg)
   w.write_u16(cfg.offset_to_point_A.value());
   serialize_enum_u16(w, cfg.ssb_period);
   w.write_u8(cfg.k_ssb.value());
-  serialize(w, static_cast<const bounded_bitset<NOF_SSB_BEAMS, true>&>(cfg.ssb_bitmap));
-  w.write_bytes(cfg.beam_ids.data(), NOF_SSB_BEAMS);
+  uint8_t l_max = cfg.ssb_beams.get_L_max();
+  w.write_u8(l_max);
+  for (uint8_t i = 0; i < l_max; ++i) {
+    w.write_u16(static_cast<uint16_t>(cfg.ssb_beams.get_beam(i)));
+  }
   serialize_enum_u8(w, cfg.pss_to_sss_epre);
   w.write_i32(cfg.ssb_block_power);
 }
@@ -191,16 +184,11 @@ void fapi_serial::deserialize(buffer_reader& r, ssb_configuration& cfg)
   cfg.offset_to_point_A = ssb_offset_to_pointA(r.read_u16());
   deserialize_enum_u16(r, cfg.ssb_period);
   cfg.k_ssb = ssb_subcarrier_offset(r.read_u8());
-  bounded_bitset<NOF_SSB_BEAMS, true> tmp_bs;
-  deserialize(r, tmp_bs);
-  cfg.ssb_bitmap = ssb_bitmap_t();
-  cfg.ssb_bitmap.resize(tmp_bs.size());
-  for (unsigned i = 0; i < tmp_bs.size(); ++i) {
-    if (tmp_bs.test(i)) {
-      cfg.ssb_bitmap.set(i);
-    }
+  uint8_t l_max = r.read_u8();
+  cfg.ssb_beams = ssb_beam_mapping(l_max);
+  for (uint8_t i = 0; i < l_max; ++i) {
+    cfg.ssb_beams.set_beam(i, static_cast<beam_identifier>(r.read_u16()));
   }
-  r.read_bytes(cfg.beam_ids.data(), NOF_SSB_BEAMS);
   deserialize_enum_u8(r, cfg.pss_to_sss_epre);
   cfg.ssb_block_power = r.read_i32();
 }

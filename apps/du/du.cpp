@@ -57,8 +57,8 @@
 #include "ocudu/hal/dpdk/dpdk_eal_factory.h"
 #endif
 #ifdef ENABLE_XSM_FAPI_SPLIT
-#include "fapi_xsm_transport.h"
-#include "fapi_xsm_proxy.h"
+#include "apps/fapi_split/fapi_xsm_transport.h"
+#include "apps/fapi_split/fapi_xsm_proxy.h"
 #endif
 // Include ThreadSanitizer (TSAN) options if thread sanitization is enabled.
 // This include is not unused - it helps prevent false alarms from the thread sanitizer.

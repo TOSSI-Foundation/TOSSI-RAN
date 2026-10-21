@@ -12,6 +12,8 @@ public:
 
   void on_parsing_configuration_registration(CLI::App& app) override {}
 
+  void on_configuration_parameters_autoderivation(CLI::App& app) override {}
+
   bool on_configuration_validation() const override { return true; }
 
   void on_loggers_registration() override {}

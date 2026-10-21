@@ -234,7 +234,7 @@ struct f1ap_ue_context_release_request {
 
 // TS 38.473 §8.3.5
 struct f1ap_du_initiated_ue_context_modification_required {
-  ue_index_t ue_index;
+  cu_cp_ue_index_t ue_index;
   // TS 38.331
   byte_buffer master_cell_group;
 };

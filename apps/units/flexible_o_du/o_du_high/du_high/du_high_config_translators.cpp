@@ -1081,7 +1081,7 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
       case pucch_format::FORMAT_2: {
         constexpr unsigned pucch_f2_nof_symbols = 1U;
         auto&              f2_params            = du_pucch_cfg.f2_or_f3_or_f4_params.emplace<pucch_f2_params>();
-        f2_params.nof_symbols                   = pucch_f2_nof_symbols;
+        f2_params.nof_syms                       = pucch_f2_nof_symbols;
         f2_params.max_code_rate                 = user_pucch_cfg.f2_max_code_rate;
         f2_params.max_nof_rbs                   = user_pucch_cfg.f2_max_payload_bits.has_value()
                                                       ? get_pucch_format2_max_nof_prbs(user_pucch_cfg.f2_max_payload_bits.value(),

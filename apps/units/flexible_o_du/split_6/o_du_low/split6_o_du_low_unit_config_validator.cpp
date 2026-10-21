@@ -10,8 +10,10 @@ using namespace ocudu;
 bool ocudu::validate_split6_o_du_low_unit_config(const split6_o_du_low_unit_config& config)
 {
   if (auto* ru = std::get_if<ru_sdr_unit_config>(&config.ru_cfg)) {
-    if (is_blocking_radio_driver(ru->device_driver)) {
-      fmt::println("Split 6 O-DU low does not support the '{}' driver", ru->device_driver);
+    // zmq and sionna need per-channel socket addresses that split 6 never plumbs through; the
+    // rfsimulator needs none, so it is allowed and handled as a blocking radio driver instead.
+    if (is_simulation_driver(ru->device_driver)) {
+      fmt::println("Split 6 O-DU low does not support simulation driver '{}'", ru->device_driver);
       return false;
     }
   }

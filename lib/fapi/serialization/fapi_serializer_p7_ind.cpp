@@ -1,7 +1,34 @@
 #include "fapi_serializer_p7_ind.h"
+// ponytail: ocudu::span has no fmt::formatter of its own; channel_matrix::resize()'s ocudu_assert formats one, which
+// otherwise fails to compile. fmt's generic range formatter (span has begin()/end()) covers it; drop this once
+// ocudu::adt gets a real span formatter.
+#include "fmt/ranges.h"
 
 using namespace ocudu;
 using namespace ocudu::fapi_serial;
+
+
+// The dBFS/dBm conversion factors carried by fapi_power_unit are local radio-gain configuration, not wire data; the
+// receiving end applies its own when interpreting to_dBFS()/to_dBm(), so only the raw normalized-dB value crosses
+// the wire.
+static void serialize_power_opt(buffer_writer& w, const std::optional<fapi::fapi_power_unit>& opt)
+{
+  if (opt.has_value()) {
+    w.write_u8(1);
+    w.write_float(opt.value().value());
+  } else {
+    w.write_u8(0);
+  }
+}
+
+static void deserialize_power_opt(buffer_reader& r, std::optional<fapi::fapi_power_unit>& opt)
+{
+  if (r.read_u8()) {
+    opt = fapi::fapi_power_unit(r.read_float(), 0.0F, 0.0F);
+  } else {
+    opt = std::nullopt;
+  }
+}
 
 
 void fapi_serial::serialize(buffer_writer& w, const fapi::slot_indication& msg)
@@ -37,25 +64,15 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::rx_data_indication_pdu& pd
 void fapi_serial::serialize(buffer_writer& w, const fapi::rx_data_indication& msg)
 {
   serialize(w, msg.slot);
-  uint16_t count = static_cast<uint16_t>(msg.pdus.size());
-  w.write_u16(count);
-  for (uint16_t i = 0; i < count; ++i) {
-    serialize(w, msg.pdus[i]);
-  }
+  serialize(w, msg.pdu);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::rx_data_indication& msg,
                               std::vector<std::vector<uint8_t>>& tb_storages)
 {
   deserialize(r, msg.slot);
-  uint16_t count = r.read_u16();
-  msg.pdus.clear();
-  tb_storages.resize(count);
-  for (uint16_t i = 0; i < count; ++i) {
-    fapi::rx_data_indication_pdu pdu{};
-    deserialize(r, pdu, tb_storages[i]);
-    msg.pdus.push_back(std::move(pdu));
-  }
+  tb_storages.resize(1);
+  deserialize(r, msg.pdu, tb_storages[0]);
 }
 
 
@@ -63,47 +80,39 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::crc_ind_pdu& pdu)
 {
   w.write_u32(pdu.handle);
   serialize(w, pdu.rnti);
+  serialize_optional(w, pdu.rapid);
   serialize(w, pdu.harq_id);
   w.write_bool(pdu.tb_crc_status_ok);
-  w.write_i16(pdu.ul_sinr_metric);
+  serialize_optional(w, pdu.ul_sinr_metric_dB);
   serialize_optional(w, pdu.timing_advance_offset);
-  w.write_u16(pdu.rssi);
-  w.write_u16(pdu.rsrp);
+  serialize_power_opt(w, pdu.rssi);
+  serialize_power_opt(w, pdu.rsrp);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::crc_ind_pdu& pdu)
 {
   pdu.handle = r.read_u32();
   deserialize(r, pdu.rnti);
+  deserialize_optional(r, pdu.rapid);
   deserialize(r, pdu.harq_id);
   pdu.tb_crc_status_ok = r.read_bool();
-  pdu.ul_sinr_metric   = r.read_i16();
+  deserialize_optional(r, pdu.ul_sinr_metric_dB);
   deserialize_optional(r, pdu.timing_advance_offset);
-  pdu.rssi = r.read_u16();
-  pdu.rsrp = r.read_u16();
+  deserialize_power_opt(r, pdu.rssi);
+  deserialize_power_opt(r, pdu.rsrp);
 }
 
 
 void fapi_serial::serialize(buffer_writer& w, const fapi::crc_indication& msg)
 {
   serialize(w, msg.slot);
-  uint16_t count = static_cast<uint16_t>(msg.pdus.size());
-  w.write_u16(count);
-  for (uint16_t i = 0; i < count; ++i) {
-    serialize(w, msg.pdus[i]);
-  }
+  serialize(w, msg.pdu);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::crc_indication& msg)
 {
   deserialize(r, msg.slot);
-  uint16_t count = r.read_u16();
-  msg.pdus.clear();
-  for (uint16_t i = 0; i < count; ++i) {
-    fapi::crc_ind_pdu pdu{};
-    deserialize(r, pdu);
-    msg.pdus.push_back(std::move(pdu));
-  }
+  deserialize(r, msg.pdu);
 }
 
 
@@ -194,10 +203,10 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::uci_pusch_pdu& pdu)
 {
   w.write_u32(pdu.handle);
   serialize(w, pdu.rnti);
-  w.write_i16(pdu.ul_sinr_metric);
+  serialize_optional(w, pdu.ul_sinr_metric_dB);
   serialize_optional(w, pdu.timing_advance_offset);
-  w.write_u16(pdu.rssi);
-  w.write_u16(pdu.rsrp);
+  serialize_power_opt(w, pdu.rssi);
+  serialize_power_opt(w, pdu.rsrp);
   serialize_optional(w, pdu.harq);
   serialize_optional(w, pdu.csi_part1);
   serialize_optional(w, pdu.csi_part2);
@@ -207,10 +216,10 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::uci_pusch_pdu& pdu)
 {
   pdu.handle = r.read_u32();
   deserialize(r, pdu.rnti);
-  pdu.ul_sinr_metric = r.read_i16();
+  deserialize_optional(r, pdu.ul_sinr_metric_dB);
   deserialize_optional(r, pdu.timing_advance_offset);
-  pdu.rssi = r.read_u16();
-  pdu.rsrp = r.read_u16();
+  deserialize_power_opt(r, pdu.rssi);
+  deserialize_power_opt(r, pdu.rsrp);
   deserialize_optional(r, pdu.harq);
   deserialize_optional(r, pdu.csi_part1);
   deserialize_optional(r, pdu.csi_part2);
@@ -222,10 +231,10 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::uci_pucch_pdu_format_0
   w.write_u32(pdu.handle);
   serialize(w, pdu.rnti);
   serialize_enum_u8(w, pdu.pucch_format);
-  w.write_i16(pdu.ul_sinr_metric);
+  serialize_optional(w, pdu.ul_sinr_metric_dB);
   serialize_optional(w, pdu.timing_advance_offset);
-  w.write_u16(pdu.rssi);
-  w.write_u16(pdu.rsrp);
+  serialize_power_opt(w, pdu.rssi);
+  serialize_power_opt(w, pdu.rsrp);
   serialize_optional(w, pdu.sr);
   serialize_optional(w, pdu.harq);
 }
@@ -235,10 +244,10 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::uci_pucch_pdu_format_0_1& 
   pdu.handle = r.read_u32();
   deserialize(r, pdu.rnti);
   deserialize_enum_u8(r, pdu.pucch_format);
-  pdu.ul_sinr_metric = r.read_i16();
+  deserialize_optional(r, pdu.ul_sinr_metric_dB);
   deserialize_optional(r, pdu.timing_advance_offset);
-  pdu.rssi = r.read_u16();
-  pdu.rsrp = r.read_u16();
+  deserialize_power_opt(r, pdu.rssi);
+  deserialize_power_opt(r, pdu.rsrp);
   deserialize_optional(r, pdu.sr);
   deserialize_optional(r, pdu.harq);
 }
@@ -249,10 +258,10 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::uci_pucch_pdu_format_2
   w.write_u32(pdu.handle);
   serialize(w, pdu.rnti);
   serialize_enum_u8(w, pdu.pucch_format);
-  w.write_i16(pdu.ul_sinr_metric);
+  serialize_optional(w, pdu.ul_sinr_metric_dB);
   serialize_optional(w, pdu.timing_advance_offset);
-  w.write_u16(pdu.rssi);
-  w.write_u16(pdu.rsrp);
+  serialize_power_opt(w, pdu.rssi);
+  serialize_power_opt(w, pdu.rsrp);
   serialize_optional(w, pdu.sr);
   serialize_optional(w, pdu.harq);
   serialize_optional(w, pdu.csi_part1);
@@ -264,10 +273,10 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::uci_pucch_pdu_format_2_3_4
   pdu.handle = r.read_u32();
   deserialize(r, pdu.rnti);
   deserialize_enum_u8(r, pdu.pucch_format);
-  pdu.ul_sinr_metric = r.read_i16();
+  deserialize_optional(r, pdu.ul_sinr_metric_dB);
   deserialize_optional(r, pdu.timing_advance_offset);
-  pdu.rssi = r.read_u16();
-  pdu.rsrp = r.read_u16();
+  deserialize_power_opt(r, pdu.rssi);
+  deserialize_power_opt(r, pdu.rsrp);
   deserialize_optional(r, pdu.sr);
   deserialize_optional(r, pdu.harq);
   deserialize_optional(r, pdu.csi_part1);
@@ -277,45 +286,49 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::uci_pucch_pdu_format_2_3_4
 void fapi_serial::serialize(buffer_writer& w, const fapi::uci_indication& msg)
 {
   serialize(w, msg.slot);
-  uint16_t count = static_cast<uint16_t>(msg.pdus.size());
-  w.write_u16(count);
-  for (uint16_t i = 0; i < count; ++i) {
-    const auto& variant_pdu = msg.pdus[i];
-    uint8_t variant_idx = static_cast<uint8_t>(variant_pdu.index());
-    w.write_u8(variant_idx);
-    std::visit([&w](const auto& pdu) { serialize(w, pdu); }, variant_pdu);
+  uint8_t variant_idx = static_cast<uint8_t>(msg.pdu.index());
+  w.write_u8(variant_idx);
+  switch (variant_idx) {
+    case 1:
+      serialize(w, std::get<fapi::uci_pusch_pdu>(msg.pdu));
+      break;
+    case 2:
+      serialize(w, std::get<fapi::uci_pucch_pdu_format_0_1>(msg.pdu));
+      break;
+    case 3:
+      serialize(w, std::get<fapi::uci_pucch_pdu_format_2_3_4>(msg.pdu));
+      break;
+    default:
+      break;
   }
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::uci_indication& msg)
 {
   deserialize(r, msg.slot);
-  uint16_t count = r.read_u16();
-  msg.pdus.clear();
-  for (uint16_t i = 0; i < count; ++i) {
-    uint8_t variant_idx = r.read_u8();
-    switch (variant_idx) {
-      case 0: {
-        fapi::uci_pusch_pdu pdu{};
-        deserialize(r, pdu);
-        msg.pdus.push_back(std::move(pdu));
-        break;
-      }
-      case 1: {
-        fapi::uci_pucch_pdu_format_0_1 pdu{};
-        deserialize(r, pdu);
-        msg.pdus.push_back(std::move(pdu));
-        break;
-      }
-      case 2: {
-        fapi::uci_pucch_pdu_format_2_3_4 pdu{};
-        deserialize(r, pdu);
-        msg.pdus.push_back(std::move(pdu));
-        break;
-      }
-      default:
-        throw std::runtime_error("Unknown uci_indication variant index: " + std::to_string(variant_idx));
+  uint8_t variant_idx = r.read_u8();
+  switch (variant_idx) {
+    case 1: {
+      fapi::uci_pusch_pdu pdu{};
+      deserialize(r, pdu);
+      msg.pdu = std::move(pdu);
+      break;
     }
+    case 2: {
+      fapi::uci_pucch_pdu_format_0_1 pdu{};
+      deserialize(r, pdu);
+      msg.pdu = std::move(pdu);
+      break;
+    }
+    case 3: {
+      fapi::uci_pucch_pdu_format_2_3_4 pdu{};
+      deserialize(r, pdu);
+      msg.pdu = std::move(pdu);
+      break;
+    }
+    default:
+      msg.pdu = std::monostate{};
+      break;
   }
 }
 
@@ -352,23 +365,13 @@ void fapi_serial::deserialize(buffer_reader& r, srs_channel_matrix& matrix)
 void fapi_serial::serialize(buffer_writer& w, const fapi::srs_positioning_report& report)
 {
   serialize_optional(w, report.ul_relative_toa);
-  if (report.rsrp.has_value()) {
-    w.write_u8(1);
-    w.write_float(report.rsrp.value());
-  } else {
-    w.write_u8(0);
-  }
+  serialize_power_opt(w, report.rsrp);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::srs_positioning_report& report)
 {
   deserialize_optional(r, report.ul_relative_toa);
-  uint8_t has_rsrp = r.read_u8();
-  if (has_rsrp) {
-    report.rsrp = r.read_float();
-  } else {
-    report.rsrp = std::nullopt;
-  }
+  deserialize_power_opt(r, report.rsrp);
 }
 
 
@@ -418,23 +421,13 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::srs_indication_pdu& pdu)
 void fapi_serial::serialize(buffer_writer& w, const fapi::srs_indication& msg)
 {
   serialize(w, msg.slot);
-  uint16_t count = static_cast<uint16_t>(msg.pdus.size());
-  w.write_u16(count);
-  for (uint16_t i = 0; i < count; ++i) {
-    serialize(w, msg.pdus[i]);
-  }
+  serialize(w, msg.pdu);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::srs_indication& msg)
 {
   deserialize(r, msg.slot);
-  uint16_t count = r.read_u16();
-  msg.pdus.clear();
-  for (uint16_t i = 0; i < count; ++i) {
-    fapi::srs_indication_pdu pdu{};
-    deserialize(r, pdu);
-    msg.pdus.push_back(std::move(pdu));
-  }
+  deserialize(r, msg.pdu);
 }
 
 
@@ -442,16 +435,16 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::rach_indication_pdu_pr
 {
   w.write_u8(preamble.preamble_index);
   serialize_optional(w, preamble.timing_advance_offset);
-  w.write_u32(preamble.preamble_pwr);
-  w.write_u8(preamble.preamble_snr);
+  serialize_power_opt(w, preamble.preamble_pwr);
+  serialize_optional(w, preamble.preamble_snr_dB);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::rach_indication_pdu_preamble& preamble)
 {
   preamble.preamble_index = r.read_u8();
   deserialize_optional(r, preamble.timing_advance_offset);
-  preamble.preamble_pwr = r.read_u32();
-  preamble.preamble_snr = r.read_u8();
+  deserialize_power_opt(r, preamble.preamble_pwr);
+  deserialize_optional(r, preamble.preamble_snr_dB);
 }
 
 
@@ -461,8 +454,8 @@ void fapi_serial::serialize(buffer_writer& w, const fapi::rach_indication_pdu& p
   w.write_u8(pdu.symbol_index);
   w.write_u8(pdu.slot_index);
   w.write_u8(pdu.ra_index);
-  w.write_u32(pdu.avg_rssi);
-  w.write_u8(pdu.avg_snr);
+  serialize_power_opt(w, pdu.avg_rssi);
+  serialize_optional(w, pdu.avg_snr_dB);
   uint16_t count = static_cast<uint16_t>(pdu.preambles.size());
   w.write_u16(count);
   for (uint16_t i = 0; i < count; ++i) {
@@ -476,8 +469,8 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::rach_indication_pdu& pdu)
   pdu.symbol_index = r.read_u8();
   pdu.slot_index   = r.read_u8();
   pdu.ra_index     = r.read_u8();
-  pdu.avg_rssi     = r.read_u32();
-  pdu.avg_snr      = r.read_u8();
+  deserialize_power_opt(r, pdu.avg_rssi);
+  deserialize_optional(r, pdu.avg_snr_dB);
   uint16_t count   = r.read_u16();
   pdu.preambles.clear();
   for (uint16_t i = 0; i < count; ++i) {
@@ -491,23 +484,13 @@ void fapi_serial::deserialize(buffer_reader& r, fapi::rach_indication_pdu& pdu)
 void fapi_serial::serialize(buffer_writer& w, const fapi::rach_indication& msg)
 {
   serialize(w, msg.slot);
-  uint16_t count = static_cast<uint16_t>(msg.pdus.size());
-  w.write_u16(count);
-  for (uint16_t i = 0; i < count; ++i) {
-    serialize(w, msg.pdus[i]);
-  }
+  serialize(w, msg.pdu);
 }
 
 void fapi_serial::deserialize(buffer_reader& r, fapi::rach_indication& msg)
 {
   deserialize(r, msg.slot);
-  uint16_t count = r.read_u16();
-  msg.pdus.clear();
-  for (uint16_t i = 0; i < count; ++i) {
-    fapi::rach_indication_pdu pdu{};
-    deserialize(r, pdu);
-    msg.pdus.push_back(std::move(pdu));
-  }
+  deserialize(r, msg.pdu);
 }
 
 

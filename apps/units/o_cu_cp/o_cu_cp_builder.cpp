@@ -11,7 +11,6 @@
 #include "cu_cp/commands/cu_cp_remote_commands.h"
 #include "cu_cp/cu_cp_cmdline_commands.h"
 #include "cu_cp/cu_cp_config_translators.h"
-#include "cu_cp/cu_cp_remote_commands.h"
 #include "e2/o_cu_cp_e2_config_translators.h"
 #include "o_cu_cp_unit_config.h"
 #include "o_cu_cp_unit_impl.h"
@@ -203,10 +202,6 @@ o_cu_cp_unit ocudu::build_o_cu_cp(const o_cu_cp_unit_config& unit_cfg, const o_c
       std::make_unique<release_app_command>(ocucp.unit->get_cu_cp().get_command_handler()));
 
   // Add the remote WS commands.
-  // NOTE(merge-review): this commit's own "ho" handover_remote_command (apps/units/o_cu_cp/cu_cp/cu_cp_remote_commands.*)
-  // is superseded by upstream's trigger_handover_remote_command below (same UE/target-cell handover trigger, same
-  // {serving_pci, rnti, target_pci, plmn, tac} inputs, already integrated into the commands/ framework) and is
-  // deliberately NOT registered here to avoid two command names doing the same thing. Flagged for review.
   ocucp.commands.remote.push_back(
       std::make_unique<cell_lock_remote_command>(ocucp.unit->get_cu_cp().get_command_handler()));
   ocucp.commands.remote.push_back(

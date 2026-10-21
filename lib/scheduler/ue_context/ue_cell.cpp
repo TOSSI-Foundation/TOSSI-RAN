@@ -227,7 +227,8 @@ ue_cell::handle_crc_pdu(slot_point pusch_slot, const ul_crc_pdu_indication& crc_
       s.nof_ul_layers                           = static_cast<uint8_t>(cs.get_nof_ul_layers());
       const std::optional<csi_report_data>& csi = cs.get_latest_csi_report();
       s.csi_ri  = (csi.has_value() and csi->ri.has_value()) ? static_cast<int16_t>(csi->ri->value()) : int16_t{-1};
-      s.csi_cri = (csi.has_value() and csi->cri.has_value()) ? static_cast<int16_t>(csi->cri.value()) : int16_t{-1};
+      s.csi_cri =
+          (csi.has_value() and not csi->cri.empty()) ? static_cast<int16_t>(csi->cri.front()) : int16_t{-1};
       s.slots_since_srs =
           cs.last_aperiodic_srs_slot.valid() ? static_cast<int32_t>(pusch_slot - cs.last_aperiodic_srs_slot) : -1;
 
@@ -309,7 +310,7 @@ void ue_cell::handle_csi_report(slot_point sl_rx, const csi_report_data& csi_rep
       s.valid            = csi_report.valid ? 1 : 0;
       s.wideband_cqi     = static_cast<uint8_t>(cs.get_wideband_cqi().value());
       s.dl_ri            = csi_report.ri.has_value() ? static_cast<int16_t>(csi_report.ri->value()) : int16_t{-1};
-      s.dl_cri           = csi_report.cri.has_value() ? static_cast<int16_t>(csi_report.cri.value()) : int16_t{-1};
+      s.dl_cri           = not csi_report.cri.empty() ? static_cast<int16_t>(csi_report.cri.front()) : int16_t{-1};
       s.dl_cqi_offset_db = lac.dl_cqi_offset();
       s.effective_cqi    = effective;
       s.dl_olla_enabled  = lac.is_dl_olla_enabled() ? 1 : 0;

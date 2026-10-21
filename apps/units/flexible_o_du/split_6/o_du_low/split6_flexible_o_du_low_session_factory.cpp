@@ -311,8 +311,13 @@ split6_flexible_o_du_low_session_factory::create_radio_unit(split6_flexible_o_du
   if (const auto* cfg = std::get_if<ru_sdr_unit_config>(&ru_cfg)) {
     ru_sdr_unit_config updated_srate_config = *cfg;
 
-    // Update the sampling rate.
-    updated_srate_config.srate_MHz = derive_srate_MHz_from_bandwith(config.carrier_cfg.dl_bandwidth);
+    // Update the sampling rate. A self-paced radio keeps the configured rate instead: the rfsimulator streams raw
+    // samples with no rate negotiation, so its peer has to agree on the rate out of band. An OAI UE started with
+    // -r 273 reads 122.88 Msps; deriving 184.32 here stretches every symbol by 1.5x, and the UE then finds a PSS
+    // but never the SSS.
+    if (!is_blocking_radio_driver(cfg->device_driver)) {
+      updated_srate_config.srate_MHz = derive_srate_MHz_from_bandwith(config.carrier_cfg.dl_bandwidth);
+    }
 
     // Update the start time of the radio.
     updated_srate_config.start_time = start_time_calc.calculate_start_time();

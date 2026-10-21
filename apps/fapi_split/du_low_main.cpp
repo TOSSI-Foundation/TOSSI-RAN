@@ -194,7 +194,7 @@ int main(int argc, char** argv)
     eal = dpdk::create_dpdk_eal(eal_args, ocudulog::fetch_basic_logger("EAL", false));
   }
 
-  if (::rte_eth_dev_count_avail() == 0) {
+  if (o_du_app_unit->ru_requires_dpdk_ethernet_port() && ::rte_eth_dev_count_avail() == 0) {
     report_error("DPDK EAL initialized but found 0 Ethernet ports.\n"
                  "Bind the NIC to a DPDK-compatible driver before starting odu_low:\n"
                  "  dpdk-devbind.py --bind=vfio-pci 0000:51:0a.0\n");
@@ -262,7 +262,8 @@ int main(int argc, char** argv)
   app_logger.info("O-DU low started — waiting for P5 sequence from L2 over xSM");
 
   {
-    app_services::application_message_banners app_banner(app_name, du_low_cfg.log_cfg.filename);
+    app_services::application_message_banners app_banner(
+        app_name, du_low_cfg.log_cfg.filename, app_logger, du_low_cfg.log_cfg.all_level);
     while (is_app_running) {
       std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }

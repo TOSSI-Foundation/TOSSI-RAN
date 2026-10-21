@@ -241,22 +241,28 @@ void uplink_processor_impl::process_prach(shared_prach_buffer buffer, const prac
     ul_tap->handle_prach_window(*buffer, context_);
   }
 
-  bool success =
-      task_executors.prach_executor.execute([this,
-                                             buffer_ = std::move(buffer),
-                                             context_,
-                                             stop_token_ = std::move(stop_token)]() noexcept OCUDU_RTSAN_NONBLOCKING {
-        trace_point tp = l1_ul_tracer.now();
+  // The PRACH buffer, context and stop token together overflow the task executor's inline capture
+  // buffer; heap-allocate them as one block so the lambda only captures a single pointer.
+  struct prach_task_state {
+    shared_prach_buffer  buffer;
+    prach_buffer_context context;
+    decltype(stop_token) token;
+  };
+  auto state = std::make_shared<prach_task_state>(
+      prach_task_state{std::move(buffer), context_, std::move(stop_token)});
 
-        ul_prach_results ul_results;
-        ul_results.context = context_;
-        ul_results.result  = prach->detect(*buffer_, get_prach_dectector_config_from_prach_context(context_));
+  bool success = task_executors.prach_executor.execute([this, state]() noexcept OCUDU_RTSAN_NONBLOCKING {
+    trace_point tp = l1_ul_tracer.now();
 
-        // Notify the PRACH results.
-        notifier.on_new_prach_results(ul_results);
+    ul_prach_results ul_results;
+    ul_results.context = state->context;
+    ul_results.result  = prach->detect(*state->buffer, get_prach_dectector_config_from_prach_context(state->context));
 
-        l1_ul_tracer << trace_event("process_prach", tp);
-      });
+    // Notify the PRACH results.
+    notifier.on_new_prach_results(ul_results);
+
+    l1_ul_tracer << trace_event("process_prach", tp);
+  });
 
   if (!success) {
     logger.warning(current_slot.sfn(), current_slot.slot_index(), "Failed to execute PRACH. Ignoring detection.");

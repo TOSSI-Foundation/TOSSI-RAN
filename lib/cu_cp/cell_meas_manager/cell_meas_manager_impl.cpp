@@ -10,7 +10,6 @@
 #include "ocudu/cu_cp/up_context.h"
 #include "ocudu/ran/meas_types.h"
 #include "ocudu/ran/plmn_identity.h"
-#include "ocudu/rrc/meas_types.h"
 #include "ocudu/support/format/fmt_to_c_str.h"
 #include "ocudu/support/ocudu_assert.h"
 #include <algorithm>
@@ -760,7 +759,7 @@ static cu_cp_metrics_report::cell_meas_metrics build_meas_report_metrics(cu_cp_u
                                                                          const rrc_meas_results& meas_results)
 {
   cu_cp_metrics_report::cell_meas_metrics m;
-  m.ue_index    = cu_cp_ue_index_to_uint(ue_index);
+  m.ue_index    = static_cast<uint64_t>(ue_index);
   m.rnti        = static_cast<uint16_t>(rnti);
   m.serving_nci = meas_ctxt.nci.value();
   m.serving_pci = static_cast<int>(meas_ctxt.pci);

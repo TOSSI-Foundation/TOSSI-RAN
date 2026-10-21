@@ -725,7 +725,7 @@ void cell_metrics_handler::report_metrics()
       ss.slot          = slice_ml_slot;
       ss.period_ms     = slice_ml_period_ms;
       ss.cell_nof_prbs = cell_prbs;
-      ss.pci           = static_cast<uint16_t>(cell_cfg.pci);
+      ss.pci           = static_cast<uint16_t>(cell_cfg.params.pci);
       ss.sst           = sm.sst;
       ss.sd            = sm.sd;
       ss.nof_ues       = sm.nof_ues;

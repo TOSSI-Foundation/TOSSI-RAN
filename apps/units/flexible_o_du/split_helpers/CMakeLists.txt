@@ -17,7 +17,7 @@ target_include_directories(ocudu_flexible_o_du_helpers PRIVATE ${CMAKE_SOURCE_DI
 
 target_link_libraries(ocudu_flexible_o_du_helpers
         PUBLIC
-        fapi_xsm_transport
+        ocudu_fapi_stats
         PRIVATE
         ocudu_o_du
         ocudu_pcap

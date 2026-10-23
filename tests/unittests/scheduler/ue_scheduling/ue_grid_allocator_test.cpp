@@ -826,7 +826,7 @@ protected:
     csi_report_data csi{};
     csi.first_tb_wideband_cqi = csi_report_data::wideband_cqi_type{cqi};
     csi.valid                 = true;
-    ue_cc.handle_csi_report(csi);
+    ue_cc.handle_csi_report(current_slot, csi);
   }
 
   // Time-domain resource of the DL DCI (format 1_1) scheduled for the UE in the current slot, if any.

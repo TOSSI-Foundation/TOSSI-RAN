@@ -506,7 +506,7 @@ TEST_P(cg_duplex_test, cg_and_dynamic_pusch_coexist_when_in_different_slots)
   // that is well before the next CG occasion (~period slots away), avoiding resource collisions between the two grant
   // types.
   push_bsr(ul_bsr_indication_message{
-      to_du_cell_index(0), to_du_ue_index(0), ue_crnti, bsr_format::SHORT_BSR, {{uint_to_lcg_id(0), 200}}});
+      to_du_cell_index(0), to_du_ue_index(0), ue_crnti, slot_point{}, bsr_format::SHORT_BSR, {{uint_to_lcg_id(0), 200}}});
 
   // Run until a dynamic PUSCH appears (should be within a few slots due to k2 delay).
   bool dynamic_found = false;
@@ -548,7 +548,7 @@ TEST_P(cg_duplex_test, no_dynamic_pusch_in_cg_slot)
 
   // Push a large BSR so the dynamic scheduler is eager to grant PUSCH in every available slot.
   push_bsr(ul_bsr_indication_message{
-      to_du_cell_index(0), to_du_ue_index(0), ue_crnti, bsr_format::SHORT_BSR, {{uint_to_lcg_id(0), 100000}}});
+      to_du_cell_index(0), to_du_ue_index(0), ue_crnti, slot_point{}, bsr_format::SHORT_BSR, {{uint_to_lcg_id(0), 100000}}});
 
   // Run for several CG periods and check that no slot contains both a CG and a dynamic PUSCH.
   for (unsigned i = 0; i != 4 * cg_params.period_slots; ++i) {

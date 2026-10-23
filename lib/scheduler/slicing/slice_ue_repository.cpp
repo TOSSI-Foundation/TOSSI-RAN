@@ -112,7 +112,9 @@ unsigned slice_ue::pending_ul_newtx_bytes() const
     if (pending_bytes > 0) {
       return std::max(pending_bytes, 0);
     }
-    if (slice_id == SRB_RAN_SLICE_ID) {
+    // With an NTN k_offset the BSR lags the grants in flight by a long RTT, so keep the SRB served; elsewhere this
+    // would keep issuing grants for data the HARQs already cover.
+    if (slice_id == SRB_RAN_SLICE_ID and u.get_pcell().cfg().cell_cfg_common.ntn_cs_koffset > 0) {
       return SR_GRANT_BYTES;
     }
   }

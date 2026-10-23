@@ -1079,8 +1079,8 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
 
     switch (pucch_f2f3f4_format(user_pucch_cfg.formats)) {
       case pucch_format::FORMAT_2: {
-        constexpr unsigned pucch_f2_nof_symbols = 1U;
-        auto&              f2_params            = du_pucch_cfg.f2_or_f3_or_f4_params.emplace<pucch_f2_params>();
+        const unsigned pucch_f2_nof_symbols = user_pucch_cfg.f2_nof_symbols;
+        auto&          f2_params            = du_pucch_cfg.f2_or_f3_or_f4_params.emplace<pucch_f2_params>();
         f2_params.nof_syms                       = pucch_f2_nof_symbols;
         f2_params.max_code_rate                 = user_pucch_cfg.f2_max_code_rate;
         f2_params.max_nof_rbs                   = user_pucch_cfg.f2_max_payload_bits.has_value()
@@ -1088,8 +1088,8 @@ std::vector<odu::du_cell_config> ocudu::generate_du_cell_config(const du_high_un
                                                                      pucch_f2_nof_symbols,
                                                                      to_float(user_pucch_cfg.f2_max_code_rate))
                                                       : user_pucch_cfg.f2_max_nof_rbs;
-        f2_params.intraslot_freq_hopping        = user_pucch_cfg.f2_intraslot_freq_hopping;
-        f2_params.max_payload_bits              = user_pucch_cfg.f2_max_payload_bits;
+        f2_params.intraslot_freq_hopping = user_pucch_cfg.f2_intraslot_freq_hopping and pucch_f2_nof_symbols == 2;
+        f2_params.max_payload_bits       = user_pucch_cfg.f2_max_payload_bits;
       } break;
       case pucch_format::FORMAT_3: {
         // The number of symbols per PUCCH resource is not exposed to the DU user interface; for PUCCH F3, we use all

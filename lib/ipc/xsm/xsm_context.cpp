@@ -368,7 +368,10 @@ int xsm_context::wait()
   }
   auto* h = static_cast<xsm_handle_t*>(xsm_handle_);
 
-  xsm_status_t st = XSM_Wait(h, UINT32_MAX);
+  // Bounded so the receive loop can notice a stop request: wake_up() (XSM_Notify) signals the peer's waiter, not
+  // ours, so with a dead peer an unbounded wait never returns. Arriving messages still wake this immediately.
+  static constexpr uint32_t wait_timeout_ms = 100;
+  xsm_status_t              st              = XSM_Wait(h, wait_timeout_ms);
   stats_.xsm_wait_cnt.fetch_add(1);
   if (st != XSM_OK) {
     return -1;

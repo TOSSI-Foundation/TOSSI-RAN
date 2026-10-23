@@ -1508,9 +1508,12 @@ static int rfsimulator_read_beams(openair0_device_t *device,
       return nsamps;
     }
   } else {
-    const int RFSIM_WAIT_MAX_MS = 200;
-    int       waited_ms         = 0;
-    bool      have_to_wait;
+    // A peer only counts as silent after RFSIM_WAIT_MAX_MS of wall-clock time without its timestamp advancing. A peer
+    // that streams slightly behind us (e.g. a paced rfsim server) must not trip this, or our Rx timeline jumps ahead.
+    const int64_t        RFSIM_WAIT_MAX_MS = 200;
+    openair0_timestamp_t progress_ts       = -1;
+    int64_t              progress_ms       = 0;
+    bool                 have_to_wait;
     do {
       have_to_wait = false;
       buffer_t *b = NULL;
@@ -1523,7 +1526,14 @@ static int rfsimulator_read_beams(openair0_device_t *device,
       }
 
       if (have_to_wait) {
-        if (waited_ms >= RFSIM_WAIT_MAX_MS) {
+        struct timespec now;
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        const int64_t now_ms = static_cast<int64_t>(now.tv_sec) * 1000 + now.tv_nsec / 1000000;
+        if (b->lastReceivedTS != progress_ts) {
+          progress_ts = b->lastReceivedTS;
+          progress_ms = now_ms;
+        }
+        if (now_ms - progress_ms >= RFSIM_WAIT_MAX_MS) {
           static bool reported = false;
           if (!reported) {
             reported = true;
@@ -1548,7 +1558,6 @@ static int rfsimulator_read_beams(openair0_device_t *device,
               b->lastReceivedTS,
               t->nextRxTstamp + nsamps);
         flushInput(t, 3, false);
-        waited_ms += 3;
       }
     } while (have_to_wait);
   }

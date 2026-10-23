@@ -70,6 +70,12 @@ cell_scheduler::cell_scheduler(const scheduler_expert_config&                  s
 {
   // The event manager consumes the UCI timeouts detected by the UCI indication handler.
   uci_timeout_fwd.connect(ev_mng);
+
+  metrics.set_slice_metrics_source([this](std::vector<scheduler_slice_metrics>& out) {
+    if (ue_sched) {
+      ue_sched->collect_slice_metrics(out);
+    }
+  });
 }
 
 void cell_scheduler::handle_pws_si_update_request(const pws_si_scheduling_update_request& msg)
@@ -159,12 +165,6 @@ void cell_scheduler::run_slot(slot_point_extended sl_tx_ext)
   // > Mark stop of the slot processing
   auto slot_stop_tp = std::chrono::steady_clock::now();
   auto slot_dur     = std::chrono::duration_cast<std::chrono::microseconds>(slot_stop_tp - slot_start_tp);
-
-  if (metrics.enabled() && metrics.is_report_required(sl_tx_ext)) {
-    std::vector<scheduler_slice_metrics> slice_snap;
-    ue_sched->collect_slice_metrics(slice_snap);
-    metrics.update_slice_snapshot(std::move(slice_snap));
-  }
 
   // > Log processed events.
   event_logger.log();

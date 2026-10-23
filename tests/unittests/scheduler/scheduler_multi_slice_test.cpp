@@ -284,7 +284,7 @@ TEST_F(single_slice_limited_max_rbs_scheduler_test, single_ue_ul_gets_scheduled)
   ul_bsr_indication_message bsr{to_du_cell_index(0),
                                 to_du_ue_index(0),
                                 rnti,
-                                bsr_format::SHORT_BSR,
+                                slot_point{}, bsr_format::SHORT_BSR,
                                 {ul_bsr_lcg_report{uint_to_lcg_id(2), 10000000}}};
   this->push_bsr(bsr);
   auto_crc = true;
@@ -345,7 +345,7 @@ protected:
   void push_bsr_for_ue(du_ue_index_t ue_idx, rnti_t rnti)
   {
     ul_bsr_indication_message bsr{
-        to_du_cell_index(0), ue_idx, rnti, bsr_format::SHORT_BSR, {ul_bsr_lcg_report{uint_to_lcg_id(2), 10000000}}};
+        to_du_cell_index(0), ue_idx, rnti, slot_point{}, bsr_format::SHORT_BSR, {ul_bsr_lcg_report{uint_to_lcg_id(2), 10000000}}};
     this->push_bsr(bsr);
   }
 };

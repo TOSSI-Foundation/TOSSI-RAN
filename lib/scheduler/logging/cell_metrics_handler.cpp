@@ -437,6 +437,11 @@ void cell_metrics_handler::handle_late_ul_harqs()
 
 void cell_metrics_handler::report_metrics()
 {
+  if (not slice_metrics_source.is_empty()) {
+    last_slice_snapshot.clear();
+    slice_metrics_source(last_slice_snapshot);
+  }
+
   auto next_report = notifier.get_builder();
 
   const std::chrono::milliseconds report_period{data.nof_slots / last_slot_tx.nof_slots_per_subframe()};

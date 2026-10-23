@@ -61,7 +61,7 @@ public:
 
   void give_ul_bsr(du_ue_index_t ue_idx, rnti_t crnti, unsigned bytes)
   {
-    push_bsr(ul_bsr_indication_message{CELL_IDX, ue_idx, crnti, bsr_format::SHORT_BSR, {{TRIG_LCG, bytes}}});
+    push_bsr(ul_bsr_indication_message{CELL_IDX, ue_idx, crnti, slot_point{}, bsr_format::SHORT_BSR, {{TRIG_LCG, bytes}}});
   }
 };
 

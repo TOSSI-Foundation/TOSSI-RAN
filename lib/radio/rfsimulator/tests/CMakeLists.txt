@@ -6,5 +6,7 @@ target_include_directories(rfsimulator_protocol_test PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../oai_shim
         ${CMAKE_CURRENT_SOURCE_DIR}/..)
 target_link_libraries(rfsimulator_protocol_test ocudu_radio_rfsimulator pthread)
+# lib/ is EXCLUDE_FROM_ALL; opt this test back in so a plain build produces what ctest runs.
+set_target_properties(rfsimulator_protocol_test PROPERTIES EXCLUDE_FROM_ALL FALSE)
 add_test(rfsimulator_protocol_test rfsimulator_protocol_test)
 set_tests_properties(rfsimulator_protocol_test PROPERTIES TIMEOUT 30)

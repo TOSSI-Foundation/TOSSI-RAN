@@ -1649,6 +1649,12 @@ static void configure_cli11_pucch_args(CLI::App& app, du_high_unit_pucch_config&
              pucch_params.f2_max_payload_bits,
              "Min required payload capacity in bits for PUCCH F2 resources")
       ->range(4, 40);
+  add_option(app,
+             "--f2_nof_symbols",
+             pucch_params.f2_nof_symbols,
+             "Number of OFDM symbols per PUCCH F2 resource (1 for OAI L1 interop)")
+      ->capture_default_str()
+      ->range(1, 2);
   add_option_function<std::string>(
       app,
       "--f2_max_code_rate",

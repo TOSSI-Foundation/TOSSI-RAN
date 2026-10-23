@@ -116,7 +116,7 @@ struct bench_result {
 
   auto dft_factory = create_dft_processor_factory_generic();
   auto ta_factory  = create_time_alignment_estimator_dft_factory(dft_factory);
-  auto srs_factory = create_srs_estimator_generic_factory(lpg_factory, ta_factory, nof_prbs + 4);
+  auto srs_factory = create_srs_estimator_generic_factory(lpg_factory, ta_factory, nullptr, nof_prbs + 4);
   auto cpu_est     = srs_factory->create();
 
   srs_estimator_inline::config gpu_cfg{nof_rx, nof_tx, nof_sym, seq_len};
@@ -220,7 +220,7 @@ void run_throughput(unsigned nof_rx, unsigned configuration_index, const std::ve
 
   auto dft_factory = create_dft_processor_factory_generic();
   auto ta_factory  = create_time_alignment_estimator_dft_factory(dft_factory);
-  auto srs_factory = create_srs_estimator_generic_factory(lpg_factory, ta_factory, nof_prbs + 4);
+  auto srs_factory = create_srs_estimator_generic_factory(lpg_factory, ta_factory, nullptr, nof_prbs + 4);
   auto cpu_est     = srs_factory->create();
 
   const unsigned max_users = user_sweep.empty() ? 1u : *std::max_element(user_sweep.begin(), user_sweep.end());
@@ -369,7 +369,7 @@ int main(int argc, char** argv)
 
     auto dft_factory = create_dft_processor_factory_generic();
     auto ta_factory  = create_time_alignment_estimator_dft_factory(dft_factory);
-    auto srs_factory = create_srs_estimator_generic_factory(lpg_factory, ta_factory, nof_prbs + 4);
+    auto srs_factory = create_srs_estimator_generic_factory(lpg_factory, ta_factory, nullptr, nof_prbs + 4);
     auto cpu_est     = srs_factory->create();
 
     srs_estimator_configuration sr_cfg{};

@@ -458,7 +458,7 @@ TEST_F(ngap_validator_test,
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   ASSERT_TRUE(verification_outcome.request.pdu_session_res_setup_items.empty());
   ASSERT_EQ(verification_outcome.response.pdu_session_res_failed_to_setup_items.size(), 1U);
@@ -482,7 +482,7 @@ TEST_F(ngap_validator_test, when_pdu_session_type_is_ipv4v6_then_pdu_session_set
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   ASSERT_TRUE(verification_outcome.request.pdu_session_res_setup_items.empty());
   ASSERT_EQ(verification_outcome.response.pdu_session_res_failed_to_setup_items.size(), 1U);
@@ -514,7 +514,7 @@ TEST_F(
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   ASSERT_TRUE(verification_outcome.request.pdu_session_res_setup_items.empty());
   ASSERT_EQ(verification_outcome.response.pdu_session_res_failed_to_setup_items.size(), 1U);
@@ -540,7 +540,7 @@ TEST_F(ngap_validator_test, when_gbr_qos_flow_has_no_gbr_qos_information_then_pd
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   // The only QoS flow of the PDU session fails, so the whole PDU session fails.
   ASSERT_TRUE(verification_outcome.request.pdu_session_res_setup_items.empty());
@@ -569,7 +569,7 @@ TEST_F(ngap_validator_test, when_one_of_two_qos_flows_has_incomplete_qos_paramet
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   // The PDU session is set up without the QoS flow that failed the verification.
   ASSERT_EQ(verification_outcome.response.pdu_session_res_failed_to_setup_items.size(), 0U);
@@ -605,7 +605,7 @@ TEST_F(ngap_validator_test, when_delay_critical_qos_flow_has_no_max_data_burst_v
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   // The only QoS flow of the PDU session fails, so the whole PDU session fails.
   ASSERT_TRUE(verification_outcome.request.pdu_session_res_setup_items.empty());
@@ -630,7 +630,7 @@ TEST_F(ngap_validator_test, when_delay_critical_qos_flow_has_max_data_burst_volu
 
   ngap_ue_logger ue_logger{"NGAP", {ue_index, ran_ue_id}};
   // Verify PDU session resource setup request.
-  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, ue_logger);
+  auto verification_outcome = verify_pdu_session_resource_setup_request(request, asn1_request, {}, ue_logger);
 
   ASSERT_EQ(verification_outcome.request.pdu_session_res_setup_items.size(), 1U);
   ASSERT_EQ(verification_outcome.response.pdu_session_res_failed_to_setup_items.size(), 0U);

@@ -26,7 +26,7 @@ static std::vector<std::vector<supported_tracking_area>> make_amf_test_config()
 {
   slice_service_type      sst     = slice_service_type{1};
   s_nssai_t               s_nssai = s_nssai_t{sst, slice_differentiator{}};
-  plmn_item               plmn    = plmn_item{plmn_identity::parse("99999").value(), std::vector<s_nssai_t>{s_nssai}};
+  plmn_item               plmn    = plmn_item{plmn_identity::parse("99999").value(), std::vector<s_nssai_t>{s_nssai, test_msg_s_nssai}};
   tac_t                   tac     = 7;
   supported_tracking_area supported_ta = supported_tracking_area{tac, {plmn}};
 

@@ -500,6 +500,9 @@ struct du_high_unit_pucch_config {
   /// \brief Min required payload capacity in bits that can be carried by PUCCH Format 2. Values {4,...,40}.
   /// If this is set, \ref f2_max_nof_rbs is ignored.
   std::optional<unsigned> f2_max_payload_bits;
+  /// Number of OFDM symbols per PUCCH Format 2 resource. Values {1, 2}. Use 1 for OAI L1 interop over xFAPI, whose
+  /// nr_decode_pucch2 only handles single-symbol F2.
+  unsigned f2_nof_symbols = 2;
   /// Max code rate for PUCCH Format 2.
   max_pucch_code_rate f2_max_code_rate = max_pucch_code_rate::dot_35;
   /// Set true for PUCCH Format 2 intra-slot frequency hopping. This field is ignored if f2_nof_symbols == 1.
@@ -595,7 +598,8 @@ struct du_high_unit_pucch_config {
            f0_intraslot_freq_hopping == rhs.f0_intraslot_freq_hopping && f1_enable_occ == rhs.f1_enable_occ &&
            f1_nof_cyclic_shifts == rhs.f1_nof_cyclic_shifts &&
            f1_intraslot_freq_hopping == rhs.f1_intraslot_freq_hopping && f2_max_nof_rbs == rhs.f2_max_nof_rbs &&
-           f2_max_payload_bits == rhs.f2_max_payload_bits && f2_max_code_rate == rhs.f2_max_code_rate &&
+           f2_max_payload_bits == rhs.f2_max_payload_bits && f2_nof_symbols == rhs.f2_nof_symbols &&
+           f2_max_code_rate == rhs.f2_max_code_rate &&
            f2_intraslot_freq_hopping == rhs.f2_intraslot_freq_hopping && f3_max_nof_rbs == rhs.f3_max_nof_rbs &&
            f3_max_payload_bits == rhs.f3_max_payload_bits && f3_max_code_rate == rhs.f3_max_code_rate &&
            f3_intraslot_freq_hopping == rhs.f3_intraslot_freq_hopping && f3_additional_dmrs == rhs.f3_additional_dmrs &&

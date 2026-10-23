@@ -145,7 +145,7 @@ protected:
         to_du_cell_index(0),
         ue_idx,
         ue_rnti,
-        bsr_format::LONG_BSR,
+        slot_point{}, bsr_format::LONG_BSR,
         ul_bsr_lcg_report_list{{uint_to_lcg_id(2), std::numeric_limits<uint32_t>::max() / 2}}};
     this->push_bsr(bsr);
   }

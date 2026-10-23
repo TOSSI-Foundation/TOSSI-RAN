@@ -7,6 +7,7 @@
 #include "scheduler_metrics_ue_configurator.h"
 #include "ocudu/adt/flat_map.h"
 #include "ocudu/adt/slotted_vector.h"
+#include "ocudu/adt/unique_function.h"
 #include "ocudu/ran/slot_point_extended.h"
 #include "ocudu/scheduler/scheduler_configurator.h"
 #include "ocudu/scheduler/scheduler_dl_buffer_state_indication_handler.h"
@@ -314,12 +315,14 @@ public:
   /// \brief Called when the cell is stopped. This will trigger a cell stop report.
   void handle_cell_deactivation();
 
-  void update_slice_snapshot(std::vector<scheduler_slice_metrics> snapshot)
+  /// \brief Sets the source that fills the per-slice snapshot right before each report is built.
+  ///
+  /// Pulled from report_metrics() so the notifier is asked whether a report is due only once per slot; some
+  /// notifiers treat that query as one-shot.
+  void set_slice_metrics_source(unique_function<void(std::vector<scheduler_slice_metrics>&)> source)
   {
-    last_slice_snapshot = std::move(snapshot);
+    slice_metrics_source = std::move(source);
   }
-
-  bool is_report_required(slot_point_extended sl_tx) const { return notifier.is_sched_report_required(sl_tx); }
 
 private:
   void handle_pucch_sinr(ue_metric_context& u, float sinr);
@@ -330,7 +333,8 @@ private:
                           std::chrono::microseconds slot_decision_latency);
 
   std::vector<scheduler_cell_event>  pending_events;
-  std::vector<scheduler_slice_metrics> last_slice_snapshot;
+  std::vector<scheduler_slice_metrics>                         last_slice_snapshot;
+  unique_function<void(std::vector<scheduler_slice_metrics>&)> slice_metrics_source;
 };
 
 } // namespace ocudu

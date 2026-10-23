@@ -479,6 +479,7 @@ static YAML::Node build_du_high_pucch_section(const du_high_unit_pucch_config& c
   node["f1_nof_cyclic_shifts"]     = config.f1_nof_cyclic_shifts;
   node["f1_intraslot_freq_hop"]    = config.f1_intraslot_freq_hopping;
   node["f2_max_nof_rbs"]           = config.f2_max_nof_rbs;
+  node["f2_nof_symbols"]           = config.f2_nof_symbols;
   node["f2_max_code_rate"]         = to_string(config.f2_max_code_rate);
   node["f2_intraslot_freq_hop"]    = config.f2_intraslot_freq_hopping;
   node["f3_max_nof_rbs"]           = config.f3_max_nof_rbs;

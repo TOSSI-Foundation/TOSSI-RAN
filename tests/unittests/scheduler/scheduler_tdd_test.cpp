@@ -526,7 +526,7 @@ protected:
         push_bsr(ul_bsr_indication_message{to_du_cell_index(0),
                                            idx,
                                            rnti,
-                                           bsr_format::SHORT_BSR,
+                                           slot_point{}, bsr_format::SHORT_BSR,
                                            {ul_bsr_lcg_report{uint_to_lcg_id(0), huge_buffer}}});
       }
     }
@@ -641,7 +641,7 @@ protected:
         push_bsr(ul_bsr_indication_message{to_du_cell_index(0),
                                            idx,
                                            rnti,
-                                           bsr_format::SHORT_BSR,
+                                           slot_point{}, bsr_format::SHORT_BSR,
                                            {ul_bsr_lcg_report{uint_to_lcg_id(0), sr_grant_bytes}}});
         CORO_AWAIT(next_slot_signal);
       }

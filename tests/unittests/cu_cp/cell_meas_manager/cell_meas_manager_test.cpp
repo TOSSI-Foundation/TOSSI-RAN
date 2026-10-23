@@ -656,7 +656,11 @@ TEST_F(cell_meas_manager_test, when_no_ntn_neighbour_info_then_meas_config_has_n
   ASSERT_TRUE(meas_cfg.has_value());
   for (const auto& meas_obj : meas_cfg->meas_obj_to_add_mod_list) {
     ASSERT_TRUE(meas_obj.meas_obj_nr.has_value());
-    EXPECT_TRUE(meas_obj.meas_obj_nr->cells_to_add_mod_list.empty());
+    // Neighbour PCIs are always listed; without NTN info configured none of them may carry NTN fields.
+    for (const auto& cell : meas_obj.meas_obj_nr->cells_to_add_mod_list) {
+      EXPECT_FALSE(cell.ntn_neighbour_info.has_value());
+      EXPECT_FALSE(cell.ntn_polarization.has_value());
+    }
   }
 }
 

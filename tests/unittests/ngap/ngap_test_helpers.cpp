@@ -28,7 +28,9 @@ ngap_test::ngap_test() :
     conf.ngap.ngaps.push_back(cu_cp_configuration::ngap_config{{supported_tracking_area{
         7,
         {plmn_item{plmn_identity::test_value(),
-                   std::vector<s_nssai_t>{s_nssai_t{slice_service_type{1}, slice_differentiator{}}}}}}}});
+                   std::vector<s_nssai_t>{
+                       s_nssai_t{slice_service_type{1}, slice_differentiator{}},
+                       s_nssai_t{slice_service_type{1}, slice_differentiator::create(0x0027db).value()}}}}}}});
     return conf;
   }()),
   ue_cfg([this]() {

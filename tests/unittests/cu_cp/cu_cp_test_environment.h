@@ -30,8 +30,10 @@ struct cu_cp_test_amf_config {
   std::unique_ptr<mock_amf> amf_stub;
 };
 
-static s_nssai_t               default_s_nssai{slice_service_type{1}, slice_differentiator{}};
-static plmn_item               default_plmn_item{plmn_identity::test_value(), std::vector<s_nssai_t>{default_s_nssai}};
+static s_nssai_t default_s_nssai{slice_service_type{1}, slice_differentiator{}};
+// S-NSSAI requested by the NGAP test messages; the CU-CP rejects PDU sessions on slices it does not advertise.
+static s_nssai_t test_msg_s_nssai{slice_service_type{1}, slice_differentiator::create(0x0027db).value()};
+static plmn_item default_plmn_item{plmn_identity::test_value(), std::vector<s_nssai_t>{default_s_nssai, test_msg_s_nssai}};
 static supported_tracking_area default_supported_tracking_area{7, {default_plmn_item}};
 
 struct cu_cp_test_env_params {

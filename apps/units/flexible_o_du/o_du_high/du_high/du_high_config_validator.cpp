@@ -979,11 +979,8 @@ static bool validate_pucch_cell_unit_config(const du_high_unit_base_cell_config&
   unsigned f2_f3_f4_max_payload = 0U;
   switch (pucch_f2f3f4_format(pucch_cfg.formats)) {
     case pucch_format::FORMAT_2: {
-      // NOTE(merge-review): hardcoded to 1 symbol for OAI L1 interop (OAI's nr_decode_pucch2 expects single-symbol
-      // F2); upstream's own default here is 2 symbols. Flagged -- revisit if this needs to be conditional on an
-      // OAI-interop flag rather than a universal default.
-      constexpr unsigned pucch_f2_nof_symbols = 1U;
-      const unsigned     f2_max_rbs           = pucch_cfg.f2_max_payload_bits.has_value()
+      const unsigned pucch_f2_nof_symbols = pucch_cfg.f2_nof_symbols;
+      const unsigned f2_max_rbs           = pucch_cfg.f2_max_payload_bits.has_value()
                                                     ? get_pucch_format2_max_nof_prbs(pucch_cfg.f2_max_payload_bits.value(),
                                                                        pucch_f2_nof_symbols,
                                                                        to_float(pucch_cfg.f2_max_code_rate))
@@ -994,7 +991,7 @@ static bool validate_pucch_cell_unit_config(const du_high_unit_base_cell_config&
           static_cast<unsigned>(std::ceil(static_cast<float>(nof_res_f2_f3_f4) / static_cast<float>(nof_f2_blocks))) *
           f2_max_rbs;
       // With intraslot_freq_hopping, the nof of RBs is an even number of the PUCCH resource size in RB.
-      if (pucch_cfg.f2_intraslot_freq_hopping) {
+      if (pucch_cfg.f2_intraslot_freq_hopping and pucch_f2_nof_symbols == 2) {
         nof_f2_f3_f4_rbs = static_cast<unsigned>(std::ceil(static_cast<float>(nof_f2_f3_f4_rbs) / 2.0F)) * 2;
       }
       f2_f3_f4_max_payload =

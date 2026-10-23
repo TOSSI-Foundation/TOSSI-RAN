@@ -62,7 +62,7 @@ TEST_P(scheduler_ntn_koffset_test, pusch_is_scheduled_k2_plus_koffset_slots_afte
   this->push_bsr(ul_bsr_indication_message{to_du_cell_index(0),
                                            ue_idx,
                                            ue_rnti,
-                                           bsr_format::SHORT_BSR,
+                                           slot_point{}, bsr_format::SHORT_BSR,
                                            ul_bsr_lcg_report_list{ul_bsr_lcg_report{uint_to_lcg_id(0), 100000}}});
 
   // The first UL DCI of the UE schedules its first PUSCH.

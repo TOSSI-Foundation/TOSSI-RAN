@@ -66,8 +66,6 @@ public:
   std::optional<std::vector<du_ue_index_t>>       last_ues_to_reset;
   std::optional<du_positioning_info_request>      last_positioning_info_request;
   std::optional<du_positioning_meas_request>      last_positioning_meas_request;
-  /// Returned by the next request_positioning_measurement(); empty unless a test sets it.
-  du_positioning_meas_response next_positioning_meas_response;
 
   explicit dummy_f1ap_du_configurator(timer_factory& timers_) : timers(timers_), task_loop(128), ue_sched(this) {}
 

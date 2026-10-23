@@ -30,6 +30,7 @@ cell_cfg:
     formats: f0_and_f2
     nof_cell_csi_res: 8
     f2_max_nof_rbs: 4
+    f2_nof_symbols: 1         # OAI L1's nr_decode_pucch2 only handles single-symbol F2.
   prach:
     prach_config_index: 159
     prach_root_sequence_index: 1

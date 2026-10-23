@@ -1,7 +1,8 @@
 #include "ocudu/hal/cuda/inline_srs_pipeline.h"
 
 #include "ocudu/ran/srs/srs_information.h"
-#include "fmt/format.h"
+// fmt/ranges.h supplies the span formatter that static_tensor::resize()'s assertion needs.
+#include "fmt/ranges.h"
 
 #include <algorithm>
 #include <cstdio>

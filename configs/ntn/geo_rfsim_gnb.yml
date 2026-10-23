@@ -89,6 +89,7 @@ cell_cfg:
     harq_feedback_disabled: true      # Rel-17 NTN, matches OAI's disable_harq = 1
 
   pusch:
+    dmrs_additional_position: 2  # OAI nrUE mis-decodes PUSCH with DMRS pos1 (26.10 default); pos2 is what OAI was validated with
     harq_retx_timeout: 500            # a UL HARQ is held k2 + k_offset (~246 ms); the default 100 expires
     max_nof_harq_retxs: 0
     harq_mode_b: true                 # Rel-17 NTN: reuse UL HARQ processes before the RTT elapses

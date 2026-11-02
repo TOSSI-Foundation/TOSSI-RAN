@@ -139,7 +139,28 @@ public:
 
   capturing_mobility_command_handler mobility_cmd;
 
-  ocucp::cu_cp_ue_release_command_handler& get_ue_release_command_handler() override { std::abort(); }
+  /// Fake cu_cp_ue_release_command_handler recording the last release arguments.
+  class capturing_ue_release_handler : public ocucp::cu_cp_ue_release_command_handler
+  {
+  public:
+    struct release_args {
+      pci_t                                                pci;
+      rnti_t                                               rnti;
+      std::optional<ocucp::cu_cp_release_redirect_nr_info> redirect;
+    };
+    std::optional<release_args> last;
+
+    void trigger_release(pci_t                                                source_pci,
+                         rnti_t                                               rnti,
+                         std::optional<ocucp::cu_cp_release_redirect_nr_info> redirect_info) override
+    {
+      last = release_args{source_pci, rnti, redirect_info};
+    }
+  };
+
+  capturing_ue_release_handler release_cmd;
+
+  ocucp::cu_cp_ue_release_command_handler& get_ue_release_command_handler() override { return release_cmd; }
 
   ocucp::cu_cp_ntn_meas_update_handler& get_ntn_meas_update_handler() override { std::abort(); }
 
@@ -836,4 +857,44 @@ TEST(cu_cp_cell_status_remote_command_test, missing_cgi_returns_parse_error)
 
   ASSERT_FALSE(result.has_value());
   EXPECT_FALSE(cu_cp.cell_cmd.last_status_cgi.has_value()) << "a parse error must not reach the CU-CP";
+}
+
+TEST(ue_release_remote_command_test, release_without_redirect)
+{
+  fake_cu_cp_command_handler cu_cp;
+  ue_release_remote_command  cmd(cu_cp);
+
+  ASSERT_TRUE(cmd.execute(nlohmann::json{{"serving_pci", 1U}, {"rnti", 0x4601U}}).has_value());
+  ASSERT_TRUE(cu_cp.release_cmd.last.has_value());
+  EXPECT_EQ(cu_cp.release_cmd.last->pci, 1U);
+  EXPECT_EQ(cu_cp.release_cmd.last->rnti, static_cast<rnti_t>(0x4601));
+  EXPECT_FALSE(cu_cp.release_cmd.last->redirect.has_value());
+}
+
+TEST(ue_release_remote_command_test, release_with_redirect)
+{
+  fake_cu_cp_command_handler cu_cp;
+  ue_release_remote_command  cmd(cu_cp);
+
+  ASSERT_TRUE(
+      cmd.execute(nlohmann::json{{"serving_pci", 2U}, {"rnti", 0x4602U}, {"target_arfcn", 632628U}, {"ssb_scs", 30U}})
+          .has_value());
+  ASSERT_TRUE(cu_cp.release_cmd.last->redirect.has_value());
+  EXPECT_EQ(cu_cp.release_cmd.last->redirect->arfcn, 632628U);
+  EXPECT_EQ(cu_cp.release_cmd.last->redirect->ssb_scs, subcarrier_spacing::kHz30);
+}
+
+TEST(ue_release_remote_command_test, invalid_payloads_are_rejected)
+{
+  fake_cu_cp_command_handler cu_cp;
+  ue_release_remote_command  cmd(cu_cp);
+
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"rnti", 0x4601U}}).has_value());
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"serving_pci", 1008U}, {"rnti", 1U}}).has_value());
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"serving_pci", 1U}, {"rnti", 0x10000U}}).has_value());
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"serving_pci", 1U}, {"rnti", 1U}, {"ssb_scs", 30U}}).has_value());
+  EXPECT_FALSE(
+      cmd.execute(nlohmann::json{{"serving_pci", 1U}, {"rnti", 1U}, {"target_arfcn", 1U}, {"ssb_scs", 45U}}).has_value());
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"serving_pci", 1U}, {"rnti", 1U}, {"target_arfcn", 3279166U}}).has_value());
+  EXPECT_FALSE(cu_cp.release_cmd.last.has_value());
 }

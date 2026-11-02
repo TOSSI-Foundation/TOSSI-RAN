@@ -125,7 +125,7 @@ struct ru_sdr_unit_metrics_config {
   /// Metrics configuration.
   app_helpers::metrics_config metrics_cfg;
   /// Flag that control RU metrics.
-  bool enable_ru_metrics = false;
+  bool enable_ru_metrics = true;
 };
 
 inline bool is_blocking_radio_driver(const std::string& device_driver)

@@ -9,6 +9,7 @@
 #include "apps/units/o_cu_cp/cu_cp/cu_cp_unit_config_validator.h"
 #include "nlohmann/json.hpp"
 #include "ocudu/cu_cp/cu_cp_cell_command_handler.h"
+#include "ocudu/ran/cu_cp_ue_context_release.h"
 #include "ocudu/ran/nr_cgi.h"
 #include "ocudu/ran/pci.h"
 #include "ocudu/ran/plmn_identity.h"
@@ -648,6 +649,58 @@ expected<nlohmann::json, std::string> trigger_handover_remote_command::execute(c
     return make_unexpected("CU-CP rejected trigger_handover: unknown UE or target cell, or the trigger could not be "
                            "dispatched (see CU-CP log for the cause)");
   }
+  return {};
+}
+
+expected<nlohmann::json, std::string> ue_release_remote_command::execute(const nlohmann::json& json)
+{
+  uint64_t                serving_pci = 0;
+  error_type<std::string> result      = parse_unsigned(json, "serving_pci", serving_pci);
+  if (not result.has_value()) {
+    return make_unexpected(result.error());
+  }
+  if (serving_pci > MAX_PCI) {
+    return make_unexpected("'serving_pci' must be in range [0, 1007]");
+  }
+
+  uint64_t rnti = 0;
+  if (result = parse_unsigned(json, "rnti", rnti); not result.has_value()) {
+    return make_unexpected(result.error());
+  }
+  if (rnti > 0xffff) {
+    return make_unexpected("'rnti' must be in range [0, 65535]");
+  }
+
+  std::optional<uint64_t> arfcn;
+  if (result = parse_optional_unsigned(json, "target_arfcn", arfcn); not result.has_value()) {
+    return make_unexpected(result.error());
+  }
+  std::optional<uint64_t> scs_khz;
+  if (result = parse_optional_unsigned(json, "ssb_scs", scs_khz); not result.has_value()) {
+    return make_unexpected(result.error());
+  }
+  if (scs_khz.has_value() && !arfcn.has_value()) {
+    return make_unexpected("'ssb_scs' needs 'target_arfcn'");
+  }
+
+  std::optional<ocucp::cu_cp_release_redirect_nr_info> redirect;
+  if (arfcn.has_value()) {
+    // NR-ARFCN upper bound (TS 38.104 Sec. 5.4.2.1).
+    if (*arfcn > 3279165) {
+      return make_unexpected("'target_arfcn' must be in range [0, 3279165]");
+    }
+    subcarrier_spacing ssb_scs = subcarrier_spacing::kHz15;
+    if (scs_khz.has_value()) {
+      if (result = check_member("ssb_scs", *scs_khz, {15, 30, 60, 120, 240}); not result.has_value()) {
+        return make_unexpected(result.error());
+      }
+      ssb_scs = khz_to_scs(static_cast<unsigned>(*scs_khz));
+    }
+    redirect = ocucp::cu_cp_release_redirect_nr_info{static_cast<uint32_t>(*arfcn), ssb_scs};
+  }
+
+  cu_cp.get_ue_release_command_handler().trigger_release(
+      static_cast<pci_t>(serving_pci), static_cast<rnti_t>(rnti), redirect);
   return {};
 }
 

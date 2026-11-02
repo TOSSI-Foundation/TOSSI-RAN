@@ -12,6 +12,7 @@
 #include "../support/bsr_periodicity_predictor.h"
 #include "../support/mcs_calculator.h"
 #include "../support/mcs_ml_predictor.h"
+#include "ocudu/scheduler/la_policy.h"
 
 using namespace ocudu;
 
@@ -65,6 +66,8 @@ void ue_link_adaptation_controller::handle_dl_ack_info(bool                     
                                                        pdsch_mcs_table              mcs_table,
                                                        std::optional<sch_mcs_index> olla_mcs)
 {
+  la_policy::store::instance().on_feedback(cell_cfg.params.pci, ack_value);
+
   if (not dl_olla.has_value()) {
     // DL OLLA is disabled.
     return;
@@ -88,6 +91,8 @@ void ue_link_adaptation_controller::handle_ul_crc_info(bool                     
                                                        std::optional<sch_mcs_index> olla_mcs,
                                                        std::optional<float>         pusch_snr_db)
 {
+  la_policy::store::instance().on_feedback(cell_cfg.params.pci, crc);
+
   if (not ul_olla.has_value()) {
     // UL OLLA is disabled.
     return;
@@ -162,6 +167,9 @@ std::optional<sch_mcs_index> ue_link_adaptation_controller::calculate_dl_mcs(pds
   const float   mcs_ub = static_cast<float>(map_cqi_to_mcs(static_cast<unsigned>(cqi_ub), mcs_table).value().value());
   sch_mcs_index mcs{static_cast<uint8_t>(std::floor(mcs_lb * (1 - coeff) + mcs_ub * coeff))};
 
+  // Agent-set bounds (la_policy); the configured range below still has the last word.
+  mcs = la_policy::store::instance().apply_dl(cell_cfg.params.pci, mcs);
+
   // Ensures that the MCS is within the configured range.
   mcs = std::min(std::max(mcs, cell_cfg.expert_cfg.ue.dl_mcs.start()), cell_cfg.expert_cfg.ue.dl_mcs.stop());
   return mcs;
@@ -191,7 +199,9 @@ sch_mcs_index ue_link_adaptation_controller::calculate_ul_mcs(pusch_mcs_table mc
                         mcs);
   }
 
-  return mcs;
+  // Agent-set bounds (la_policy), kept inside the table limits.
+  mcs = la_policy::store::instance().apply_ul(cell_cfg.params.pci, mcs);
+  return std::min(std::max(mcs, ul_mcs_lims.start()), ul_mcs_lims.stop());
 }
 
 pucch_repetition_factor ue_link_adaptation_controller::get_recommended_pucch_rep_factor() const

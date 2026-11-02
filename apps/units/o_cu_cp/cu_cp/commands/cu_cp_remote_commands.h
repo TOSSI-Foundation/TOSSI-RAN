@@ -315,6 +315,27 @@ public:
   expected<nlohmann::json, std::string> execute(const nlohmann::json& json) override;
 };
 
+/// \brief Remote command that releases a UE to RRC_IDLE, optionally redirecting it to an NR carrier.
+class ue_release_remote_command : public app_services::remote_command
+{
+  ocucp::cu_cp_command_handler& cu_cp;
+
+public:
+  explicit ue_release_remote_command(ocucp::cu_cp_command_handler& cu_cp_) : cu_cp(cu_cp_) {}
+
+  // See interface for documentation.
+  std::string_view get_name() const override { return "ue_release"; }
+
+  // See interface for documentation.
+  std::string_view get_description() const override
+  {
+    return "Release a UE to RRC_IDLE: {serving_pci, rnti, [target_arfcn, [ssb_scs]]}";
+  }
+
+  // See interface for documentation.
+  expected<nlohmann::json, std::string> execute(const nlohmann::json& json) override;
+};
+
 /// \brief Remote command that triggers a Conditional Handover (CHO) with one or more target cells.
 ///
 /// The command reports whether the CU-CP accepted the trigger; the outcome of the conditional handover is

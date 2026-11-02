@@ -18,7 +18,7 @@ namespace ocudu {
 /// Configuration to enable/disable metrics per layer.
 struct cu_up_unit_metrics_layer_config {
   bool enable_e1ap         = false;
-  bool enable_pdcp         = false;
+  bool enable_pdcp         = true;
   bool enable_nrup         = false;
   bool skip_cu_up_executor = true;
 

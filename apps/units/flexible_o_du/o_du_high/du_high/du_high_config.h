@@ -1524,8 +1524,9 @@ struct du_high_unit_metrics_layer_config {
   bool enable_scheduler = true;
   /// Enable per-UE scheduler metrics. Only takes effect when scheduler metrics are enabled.
   bool enable_scheduler_ue = true;
-  bool enable_rlc          = false;
-  bool enable_mac          = false;
+  /// RLC and MAC metrics are on by default: they feed an external NMS through the remote-control metrics.
+  bool enable_rlc = true;
+  bool enable_mac = true;
   /// Enable DU management and control procedure metrics.
   bool enable_du_proc = false;
 

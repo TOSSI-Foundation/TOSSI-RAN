@@ -300,6 +300,9 @@ o_du_high_unit ocudu::make_o_du_high_unit(const o_du_high_unit_config&  o_du_hig
       std::make_unique<rrm_policy_ratio_remote_command>(odu_unit.o_du_hi->get_du_high().get_du_configurator()));
   odu_unit.commands.remote.push_back(
       std::make_unique<sib_update_remote_command>(odu_unit.o_du_hi->get_du_high().get_du_configurator()));
+  odu_unit.commands.remote.push_back(
+      std::make_unique<ue_sched_config_remote_command>(odu_unit.o_du_hi->get_du_high().get_du_configurator()));
+  odu_unit.commands.remote.push_back(std::make_unique<agent_policy_remote_command>());
 
   if (slice_ml_consumer != nullptr) {
     slice_ml_consumer->set_configurator(odu_unit.o_du_hi->get_du_high().get_du_configurator());

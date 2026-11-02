@@ -4,7 +4,10 @@
 
 #include "apps/units/flexible_o_du/o_du_high/du_high/commands/du_high_remote_commands.h"
 #include "nlohmann/json.hpp"
+#include "ocudu/f1ap/f1ap_ue_id_types.h"
 #include "ocudu/ran/arfcn.h"
+#include "ocudu/ran/du_types.h"
+#include "ocudu/scheduler/la_policy.h"
 #include "ocudu/ran/pci.h"
 #include "ocudu/ran/sib/cell_reselection.h"
 #include "ocudu/ran/ssb/ssb_configuration.h"
@@ -64,7 +67,201 @@ error_type<std::string> parse_int_in_range(T& out, const nlohmann::json& value, 
   return {};
 }
 
+/// Parses an RRM policy member, {plmn, sst, [sd]}, identifying a slice.
+error_type<std::string> parse_rrm_policy_member(rrm_policy_member& out, const nlohmann::json& json)
+{
+  auto plmn_key = json.find("plmn");
+  if (plmn_key == json.end()) {
+    return make_unexpected("'plmn' object is missing and it is mandatory");
+  }
+  if (!plmn_key->is_string()) {
+    return make_unexpected("'plmn' object value type should be a string");
+  }
+  expected<plmn_identity> plmn = plmn_identity::parse(plmn_key.value().get_ref<const nlohmann::json::string_t&>());
+  if (!plmn) {
+    return make_unexpected("Invalid PLMN identity value");
+  }
+
+  auto sst_key = json.find("sst");
+  if (sst_key == json.end()) {
+    return make_unexpected("'sst' object is missing and it is mandatory");
+  }
+  uint8_t sst = 0;
+  // SST is an 8-bit field (TS 23.003); the full uint8 domain is valid.
+  if (auto res = parse_int_in_range<0, std::numeric_limits<uint8_t>::max()>(sst, *sst_key, "sst"); !res) {
+    return make_unexpected(res.error());
+  }
+
+  auto sd_key = json.find("sd");
+
+  expected<slice_differentiator> sd = make_unexpected(default_error_t{});
+  // SD is optional.
+  if (sd_key != json.end()) {
+    // create() validates the 24-bit SD domain below; parse_int_in_range first keeps a crafted value from truncating
+    // into uint32 (e.g. 2^32 -> 0), which create() would otherwise accept.
+    uint32_t sd_int = 0;
+    if (auto res = parse_int_in_range<0, std::numeric_limits<uint32_t>::max()>(sd_int, *sd_key, "sd"); !res) {
+      return make_unexpected(res.error());
+    }
+    sd = slice_differentiator::create(sd_int);
+    if (!sd) {
+      return make_unexpected("Invalid slice differentiator value");
+    }
+  }
+
+  out.plmn_id     = plmn.value();
+  out.s_nssai.sst = slice_service_type{sst};
+  out.s_nssai.sd  = sd.has_value() ? sd.value() : slice_differentiator{};
+  return {};
+}
+
+/// Parses an optional PRB policy ratio percentage.
+error_type<std::string>
+parse_optional_ratio(std::optional<unsigned>& out, const nlohmann::json& json, std::string_view field)
+{
+  auto key = json.find(field);
+  if (key == json.end()) {
+    return {};
+  }
+  unsigned value = 0;
+  if (auto res = parse_int_in_range<prb_policy_ratio_min_percent, prb_policy_ratio_max_percent>(value, *key, field);
+      !res) {
+    return res;
+  }
+  out = value;
+  return {};
+}
+
+/// Highest number of HARQ retransmissions accepted for one UE.
+constexpr int64_t max_harq_retx_limit = 4;
+
 } // namespace
+
+expected<nlohmann::json, std::string> ue_sched_config_remote_command::execute(const nlohmann::json& json)
+{
+  auto ue_key = json.find("ue_index");
+  if (ue_key == json.end()) {
+    return make_unexpected("'ue_index' object is missing and it is mandatory");
+  }
+  unsigned ue_index = 0;
+  if (auto res = parse_int_in_range<0, MAX_NOF_DU_UES - 1>(ue_index, *ue_key, "ue_index"); !res) {
+    return make_unexpected(res.error());
+  }
+
+  rrm_policy_member member;
+  if (auto res = parse_rrm_policy_member(member, json); !res) {
+    return make_unexpected(res.error());
+  }
+
+  rrm_policy_ratio_group group;
+  group.resource_type = rrm_policy_ratio_group::resource_type_t::prb;
+  group.policy_members_list.push_back(member);
+  if (auto res = parse_optional_ratio(group.minimum_ratio, json, "min_prb_policy_ratio"); !res) {
+    return make_unexpected(res.error());
+  }
+  if (auto res = parse_optional_ratio(group.maximum_ratio, json, "max_prb_policy_ratio"); !res) {
+    return make_unexpected(res.error());
+  }
+  if (group.minimum_ratio && group.maximum_ratio && *group.minimum_ratio > *group.maximum_ratio) {
+    return make_unexpected("'min_prb_policy_ratio' must not exceed 'max_prb_policy_ratio'");
+  }
+
+  odu::du_mac_sched_control_config req;
+  // The DU allocates the gNB-DU UE F1AP ID equal to the DU UE index.
+  req.ue_id = int_to_gnb_du_ue_f1ap_id(ue_index);
+  req.rrm_policy_ratio_list.push_back(group);
+  if (auto harq_key = json.find("max_harq_retx"); harq_key != json.end()) {
+    unsigned harq = 0;
+    if (auto res = parse_int_in_range<0, max_harq_retx_limit>(harq, *harq_key, "max_harq_retx"); !res) {
+      return make_unexpected(res.error());
+    }
+    req.num_harq_retransmissions = harq;
+  }
+
+  odu::du_mac_sched_control_config_response resp = configurator.handle_sync_ue_mac_scheduler_config(req);
+  if (!resp.harq_processes_result && !resp.min_prb_alloc_result && !resp.max_prb_alloc_result) {
+    return make_unexpected("UE scheduler config rejected: unknown UE index, or the UE does not use this slice");
+  }
+  return nlohmann::json{{"ue_index", ue_index}};
+}
+
+expected<nlohmann::json, std::string> agent_policy_remote_command::execute(const nlohmann::json& json)
+{
+  auto layer = json.find("layer");
+  if (layer == json.end() || !layer->is_string() || *layer != "la") {
+    return make_unexpected("'layer' must be \"la\"");
+  }
+  la_policy::store& store = la_policy::store::instance();
+
+  if (auto reset = json.find("reset"); reset != json.end() && reset->is_boolean() && reset->get<bool>()) {
+    unsigned nof_reset = 0;
+    for (unsigned pci = 0; pci <= MAX_PCI; ++pci) {
+      if (store.status(static_cast<pci_t>(pci)).md != la_policy::mode::off) {
+        store.set(static_cast<pci_t>(pci), la_policy::params{});
+        ++nof_reset;
+      }
+    }
+    return nlohmann::json{{"reset", nof_reset}};
+  }
+
+  auto pci_key = json.find("pci");
+  if (pci_key == json.end()) {
+    return make_unexpected("'pci' object is missing and it is mandatory");
+  }
+  unsigned pci = 0;
+  if (auto res = parse_int_in_range<0, MAX_PCI>(pci, *pci_key, "pci"); !res) {
+    return make_unexpected(res.error());
+  }
+
+  la_policy::params p;
+  auto              mode_key = json.find("mode");
+  if (mode_key == json.end() || !mode_key->is_string()) {
+    return make_unexpected("'mode' must be \"off\", \"shadow\" or \"active\"");
+  }
+  if (*mode_key == "off") {
+    p.md = la_policy::mode::off;
+  } else if (*mode_key == "shadow") {
+    p.md = la_policy::mode::shadow;
+  } else if (*mode_key == "active") {
+    p.md = la_policy::mode::active;
+  } else {
+    return make_unexpected("'mode' must be \"off\", \"shadow\" or \"active\"");
+  }
+
+  struct field {
+    const char* name;
+    uint8_t*    value;
+    int64_t     hi;
+  };
+  for (const field& f : {field{"dl_mcs_min", &p.dl_mcs_min, la_policy::max_mcs},
+                         field{"dl_mcs_max", &p.dl_mcs_max, la_policy::max_mcs},
+                         field{"ul_mcs_min", &p.ul_mcs_min, la_policy::max_mcs},
+                         field{"ul_mcs_max", &p.ul_mcs_max, la_policy::max_mcs},
+                         field{"dl_mcs_backoff", &p.dl_mcs_backoff, la_policy::max_backoff},
+                         field{"ul_mcs_backoff", &p.ul_mcs_backoff, la_policy::max_backoff}}) {
+    auto key = json.find(f.name);
+    if (key == json.end()) {
+      continue;
+    }
+    // A uint64 above INT64_MAX reads back negative here, so the lower bound also rejects it.
+    if (!key->is_number_integer() || key->get<int64_t>() < 0 || key->get<int64_t>() > f.hi) {
+      return make_unexpected(fmt::format("'{}' must be an integer in range [0, {}]", f.name, f.hi));
+    }
+    *f.value = static_cast<uint8_t>(key->get<int64_t>());
+  }
+  if (p.dl_mcs_min > p.dl_mcs_max || p.ul_mcs_min > p.ul_mcs_max) {
+    return make_unexpected("MCS minimum must not exceed the maximum");
+  }
+  if (auto red = json.find("red_line_bler"); red != json.end()) {
+    if (!red->is_number() || red->get<double>() <= 0.0 || red->get<double>() > 1.0) {
+      return make_unexpected("'red_line_bler' must be a number in (0, 1]");
+    }
+    p.red_line_bler_permille = static_cast<uint16_t>(red->get<double>() * 1000.0);
+  }
+
+  const uint16_t version = store.set(static_cast<pci_t>(pci), p);
+  return nlohmann::json{{"pci", pci}, {"version", version}};
+}
 
 expected<nlohmann::json, std::string> ssb_modify_remote_command::execute(const nlohmann::json& json)
 {
@@ -168,50 +365,10 @@ expected<nlohmann::json, std::string> rrm_policy_ratio_remote_command::execute(c
   }
 
   for (const auto& policy_member_key : policy_members_list->items()) {
-    auto plmn_key = policy_member_key.value().find("plmn");
-    if (plmn_key == policy_member_key.value().end()) {
-      return make_unexpected("'plmn' object is missing and it is mandatory");
-    }
-    if (!plmn_key->is_string()) {
-      return make_unexpected("'plmn' object value type should be a string");
-    }
-    expected<plmn_identity> plmn = plmn_identity::parse(plmn_key.value().get_ref<const nlohmann::json::string_t&>());
-    if (!plmn) {
-      return make_unexpected("Invalid PLMN identity value");
-    }
-
-    auto sst_key = policy_member_key.value().find("sst");
-    if (sst_key == policy_member_key.value().end()) {
-      return make_unexpected("'sst' object is missing and it is mandatory");
-    }
-    uint8_t sst = 0;
-    // SST is an 8-bit field (TS 23.003); the full uint8 domain is valid.
-    if (auto res = parse_int_in_range<0, std::numeric_limits<uint8_t>::max()>(sst, *sst_key, "sst"); !res) {
+    rrm_policy_member policy_member;
+    if (auto res = parse_rrm_policy_member(policy_member, policy_member_key.value()); !res) {
       return make_unexpected(res.error());
     }
-
-    auto sd_key = policy_member_key.value().find("sd");
-
-    expected<slice_differentiator> sd = make_unexpected(default_error_t{});
-    // SD is optional.
-    if (sd_key != policy_member_key.value().end()) {
-      // create() validates the 24-bit SD domain below; parse_int_in_range first keeps a crafted value from truncating
-      // into uint32 (e.g. 2^32 -> 0), which create() would otherwise accept.
-      uint32_t sd_int = 0;
-      if (auto res = parse_int_in_range<0, std::numeric_limits<uint32_t>::max()>(sd_int, *sd_key, "sd"); !res) {
-        return make_unexpected(res.error());
-      }
-      sd = slice_differentiator::create(sd_int);
-      if (!sd) {
-        return make_unexpected("Invalid slice differentiator value");
-      }
-    }
-
-    rrm_policy_member policy_member;
-    policy_member.plmn_id     = plmn.value();
-    policy_member.s_nssai.sst = slice_service_type{sst};
-    policy_member.s_nssai.sd  = sd.has_value() ? sd.value() : slice_differentiator{};
-
     rrm_policy_group.policy_members_list.push_back(policy_member);
   }
 

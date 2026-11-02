@@ -4,6 +4,7 @@
 
 #include "apps/units/flexible_o_du/o_du_high/du_high/commands/du_high_remote_commands.h"
 #include "ocudu/du/du_high/du_manager/du_configurator.h"
+#include "ocudu/scheduler/la_policy.h"
 #include "ocudu/support/async/async_task.h"
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -46,6 +47,16 @@ public:
   }
 
   void handle_ntn_param_update(odu::du_ntn_param_update_request) override {}
+
+  std::optional<odu::du_mac_sched_control_config> last_ue_req;
+  odu::du_mac_sched_control_config_response       next_ue_response{true, true, true};
+
+  odu::du_mac_sched_control_config_response
+  handle_sync_ue_mac_scheduler_config(const odu::du_mac_sched_control_config& req) override
+  {
+    last_ue_req = req;
+    return next_ue_response;
+  }
 };
 
 /// Build a minimal valid cell skeleton (plmn, nci) with an empty sib section that the caller fills in.
@@ -1179,4 +1190,185 @@ TEST(sib_update_remote_command, uint64_max_is_rejected_for_every_guarded_field)
     cell["sib"]                                       = {{"type", "sib4"}, {"content", content}};
     expect_rejected(std::move(cell), std::string{"sib4."} + field);
   }
+}
+
+TEST(ue_sched_config_remote_command, valid_request_builds_ue_config)
+{
+  capturing_du_configurator      configurator;
+  ue_sched_config_remote_command cmd(configurator);
+
+  nlohmann::json req = {{"ue_index", 3},
+                        {"plmn", "00101"},
+                        {"sst", 1},
+                        {"sd", 5},
+                        {"min_prb_policy_ratio", 10},
+                        {"max_prb_policy_ratio", 60},
+                        {"max_harq_retx", 2}};
+  ASSERT_TRUE(cmd.execute(req).has_value());
+  ASSERT_TRUE(configurator.last_ue_req.has_value());
+  const auto& ue_req = *configurator.last_ue_req;
+  EXPECT_EQ(ue_req.ue_id, int_to_gnb_du_ue_f1ap_id(3));
+  EXPECT_EQ(ue_req.num_harq_retransmissions, 2U);
+  ASSERT_EQ(ue_req.rrm_policy_ratio_list.size(), 1U);
+  const auto& group = ue_req.rrm_policy_ratio_list[0];
+  EXPECT_EQ(group.minimum_ratio, 10U);
+  EXPECT_EQ(group.maximum_ratio, 60U);
+  ASSERT_EQ(group.policy_members_list.size(), 1U);
+  EXPECT_EQ(group.policy_members_list[0].s_nssai.sst, slice_service_type{1});
+  EXPECT_EQ(group.policy_members_list[0].s_nssai.sd, slice_differentiator::create(5).value());
+}
+
+TEST(ue_sched_config_remote_command, invalid_requests_are_rejected)
+{
+  capturing_du_configurator      configurator;
+  ue_sched_config_remote_command cmd(configurator);
+
+  const nlohmann::json base = {{"ue_index", 0}, {"plmn", "00101"}, {"sst", 1}};
+  ASSERT_TRUE(cmd.execute(base).has_value());
+
+  auto without_ue = base;
+  without_ue.erase("ue_index");
+  EXPECT_FALSE(cmd.execute(without_ue).has_value());
+
+  auto ue_out_of_range        = base;
+  ue_out_of_range["ue_index"] = MAX_NOF_DU_UES;
+  EXPECT_FALSE(cmd.execute(ue_out_of_range).has_value());
+
+  auto inverted                    = base;
+  inverted["min_prb_policy_ratio"] = 80;
+  inverted["max_prb_policy_ratio"] = 20;
+  EXPECT_FALSE(cmd.execute(inverted).has_value());
+
+  auto too_many_retx             = base;
+  too_many_retx["max_harq_retx"] = 5;
+  EXPECT_FALSE(cmd.execute(too_many_retx).has_value());
+
+  auto bad_ratio                    = base;
+  bad_ratio["max_prb_policy_ratio"] = 101;
+  EXPECT_FALSE(cmd.execute(bad_ratio).has_value());
+}
+
+TEST(ue_sched_config_remote_command, du_rejection_is_reported)
+{
+  capturing_du_configurator configurator;
+  configurator.next_ue_response = {false, false, false};
+  ue_sched_config_remote_command cmd(configurator);
+
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"ue_index", 1}, {"plmn", "00101"}, {"sst", 1}}).has_value());
+}
+
+// ---- agent_policy_set / la_policy (agentic T1 hook) ----
+
+namespace {
+
+/// Distinct PCIs per test: the policy store is process-wide.
+constexpr pci_t la_test_pci_active = 901;
+constexpr pci_t la_test_pci_shadow = 902;
+constexpr pci_t la_test_pci_red    = 903;
+
+nlohmann::json la_request(pci_t pci, const char* mode)
+{
+  return {{"layer", "la"}, {"pci", pci}, {"mode", mode}};
+}
+
+} // namespace
+
+TEST(agent_policy_remote_command, active_policy_clamps_and_backs_off)
+{
+  agent_policy_remote_command cmd;
+  auto                        req = la_request(la_test_pci_active, "active");
+  req["dl_mcs_max"]               = 20;
+  req["ul_mcs_backoff"]           = 3;
+  auto res                        = cmd.execute(req);
+  ASSERT_TRUE(res.has_value());
+
+  la_policy::store& store = la_policy::store::instance();
+  EXPECT_EQ(store.apply_dl(la_test_pci_active, sch_mcs_index{27}), sch_mcs_index{20});
+  EXPECT_EQ(store.apply_dl(la_test_pci_active, sch_mcs_index{12}), sch_mcs_index{12});
+  EXPECT_EQ(store.apply_ul(la_test_pci_active, sch_mcs_index{15}), sch_mcs_index{12});
+  EXPECT_EQ(store.apply_ul(la_test_pci_active, sch_mcs_index{2}), sch_mcs_index{0});
+  // Cells without a policy are untouched.
+  EXPECT_EQ(store.apply_dl(1, sch_mcs_index{27}), sch_mcs_index{27});
+
+  const la_policy::cell_status st = store.status(la_test_pci_active);
+  EXPECT_EQ(st.md, la_policy::mode::active);
+  EXPECT_EQ(st.version, (*res)["version"].get<uint16_t>());
+}
+
+TEST(agent_policy_remote_command, shadow_policy_never_changes_the_mcs)
+{
+  agent_policy_remote_command cmd;
+  auto                        req = la_request(la_test_pci_shadow, "shadow");
+  req["dl_mcs_max"]               = 10;
+  ASSERT_TRUE(cmd.execute(req).has_value());
+
+  la_policy::store& store = la_policy::store::instance();
+  EXPECT_EQ(store.apply_dl(la_test_pci_shadow, sch_mcs_index{25}), sch_mcs_index{25});
+  EXPECT_EQ(store.apply_dl(la_test_pci_shadow, sch_mcs_index{5}), sch_mcs_index{5});
+  EXPECT_EQ(store.status(la_test_pci_shadow).shadow_diffs, 1U);
+}
+
+TEST(agent_policy_remote_command, red_line_disarms_the_policy)
+{
+  agent_policy_remote_command cmd;
+  auto                        req = la_request(la_test_pci_red, "active");
+  req["dl_mcs_max"]               = 15;
+  req["red_line_bler"]            = 0.2;
+  ASSERT_TRUE(cmd.execute(req).has_value());
+  const uint16_t version = la_policy::store::instance().status(la_test_pci_red).version;
+
+  la_policy::store& store = la_policy::store::instance();
+  for (unsigned i = 0; i != la_policy::red_line_window_tbs; ++i) {
+    store.on_feedback(la_test_pci_red, i % 2 == 0); // 50 % BLER
+  }
+  const la_policy::cell_status st = store.status(la_test_pci_red);
+  EXPECT_EQ(st.md, la_policy::mode::off);
+  EXPECT_TRUE(st.reverted);
+  EXPECT_EQ(st.version, version);
+  EXPECT_EQ(store.apply_dl(la_test_pci_red, sch_mcs_index{27}), sch_mcs_index{27});
+
+  // A healthy window does not disarm a fresh policy.
+  ASSERT_TRUE(cmd.execute(req).has_value());
+  for (unsigned i = 0; i != la_policy::red_line_window_tbs; ++i) {
+    store.on_feedback(la_test_pci_red, i % 10 != 0); // 10 % BLER
+  }
+  EXPECT_EQ(store.status(la_test_pci_red).md, la_policy::mode::active);
+  EXPECT_FALSE(store.status(la_test_pci_red).reverted);
+}
+
+TEST(agent_policy_remote_command, reset_turns_every_policy_off)
+{
+  agent_policy_remote_command cmd;
+  ASSERT_TRUE(cmd.execute(la_request(904, "active")).has_value());
+  auto res = cmd.execute(nlohmann::json{{"layer", "la"}, {"reset", true}});
+  ASSERT_TRUE(res.has_value());
+  EXPECT_GE((*res)["reset"].get<unsigned>(), 1U);
+  EXPECT_EQ(la_policy::store::instance().status(904).md, la_policy::mode::off);
+  EXPECT_EQ(la_policy::store::instance().status(la_test_pci_active).md, la_policy::mode::off);
+}
+
+TEST(agent_policy_remote_command, invalid_requests_are_rejected)
+{
+  agent_policy_remote_command cmd;
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"layer", "mac"}, {"pci", 1}, {"mode", "off"}}).has_value());
+  EXPECT_FALSE(cmd.execute(nlohmann::json{{"layer", "la"}, {"mode", "off"}}).has_value());
+  EXPECT_FALSE(cmd.execute(la_request(1008, "off")).has_value());
+  EXPECT_FALSE(cmd.execute(la_request(1, "turbo")).has_value());
+
+  auto big_mcs          = la_request(1, "active");
+  big_mcs["dl_mcs_max"] = 32;
+  EXPECT_FALSE(cmd.execute(big_mcs).has_value());
+
+  auto big_backoff              = la_request(1, "active");
+  big_backoff["ul_mcs_backoff"] = 16;
+  EXPECT_FALSE(cmd.execute(big_backoff).has_value());
+
+  auto inverted          = la_request(1, "active");
+  inverted["dl_mcs_min"] = 20;
+  inverted["dl_mcs_max"] = 10;
+  EXPECT_FALSE(cmd.execute(inverted).has_value());
+
+  auto bad_red             = la_request(1, "active");
+  bad_red["red_line_bler"] = 0;
+  EXPECT_FALSE(cmd.execute(bad_red).has_value());
 }

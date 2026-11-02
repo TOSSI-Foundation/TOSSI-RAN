@@ -84,8 +84,8 @@ class remote_server_impl : public remote_server,
   const unsigned                                                   port;
   const bool                                                       enable_metrics_subscription;
   unique_thread                                                    thread;
-  std::atomic<uWS::App*>                                           server;
-  std::atomic<uWS::Loop*>                                          server_loop;
+  std::atomic<uWS::App*>                                           server{nullptr};
+  std::atomic<uWS::Loop*>                                          server_loop{nullptr};
   std::unordered_map<std::string, std::unique_ptr<remote_command>> commands;
   std::set<socket_type*>                                           metrics_subscribers;
   socket_type*                                                     current_cmd_client = nullptr;
@@ -245,8 +245,15 @@ public:
       return;
     }
 
+    // Metrics consumers may report before the server is started (e.g. while the CU-CP is still connecting to the
+    // AMF); there are no subscribers yet, so drop the report.
+    uWS::Loop* loop = server_loop.load();
+    if (OCUDU_UNLIKELY(loop == nullptr)) {
+      return;
+    }
+
     // Send the given metrics to all registered metrics subscribers.
-    server_loop.load()->defer([this, metrics_text = std::move(metrics), tk = std::move(token)]() {
+    loop->defer([this, metrics_text = std::move(metrics), tk = std::move(token)]() {
       for (auto* subscriber : metrics_subscribers) {
         subscriber->send(metrics_text, uWS::OpCode::TEXT, false);
       }

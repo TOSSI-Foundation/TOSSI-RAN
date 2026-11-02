@@ -46,10 +46,22 @@ cell_cfg:
   pucch:
     nof_cell_csi_res: 8
 
+# Telemetry and control for an external NMS (README.md, External NMS interface).
+remote_control:
+  enabled: true
+  bind_addr: 127.0.0.1
+  port: 8001
+
 metrics:
   enable_log: true
+  enable_json: true
   layers:
     enable_sched_ue: true
+    enable_du_low: true
+    enable_rlc: true
+    enable_pdcp: true
+    enable_rrc: true
+    enable_ngap: true
   periodicity:
     du_report_period: 1000
 

@@ -616,7 +616,6 @@ int main(int argc, char** argv)
   if (remote_control_server) {
     remote_control_server->add_commands(o_cucp_unit.commands.remote);
     remote_control_server->add_commands(o_du_unit.commands.remote);
-    remote_control_server->add_commands(o_cucp_unit.commands.remote);
     remote_control_server->get_operation_controller().start();
   }
 

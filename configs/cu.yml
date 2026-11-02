@@ -6,16 +6,13 @@
 cu_cp:
   amf:
     addrs: 192.168.70.132
-    bind_addrs: 192.168.1.115
+    bind_addrs: 192.168.70.129
     supported_tracking_areas:
       - tac: 1
         plmn_list:
           - plmn: "00101"
             tai_slice_support_list:
               - sst: 1
-                sd: 1
-              - sst: 2
-                sd: 1
 
   f1ap:
     bind_addrs: 127.0.10.1
@@ -28,6 +25,19 @@ cu_up:
 log:
   filename: cu.log
   all_level: info
+
+# Telemetry and control for an external NMS: RRC, NGAP and PDCP metrics and the cell commands.
+remote_control:
+  enabled: true
+  bind_addr: 127.0.0.1
+  port: 8002
+
+metrics:
+  enable_json: true
+  layers:
+    enable_rrc: true
+    enable_ngap: true
+    enable_pdcp: true
 
 pcap:
   ngap_enable: false

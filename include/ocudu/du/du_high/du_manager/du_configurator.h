@@ -127,6 +127,15 @@ public:
   virtual async_task<du_mac_sched_control_config_response>
   configure_ue_mac_scheduler(const du_mac_sched_control_config& cfg_req) = 0;
 
+  /// \brief Apply new scheduler config updates to a given UE present in the DU, in a blocking fashion.
+  ///
+  /// The caller will block until the procedure is complete. Implementations that cannot block report failure.
+  virtual du_mac_sched_control_config_response
+  handle_sync_ue_mac_scheduler_config(const du_mac_sched_control_config& cfg_req)
+  {
+    return {false, false, false};
+  }
+
   /// \brief Apply new config updates requested from outside the DU, in a blocking fashion.
   ///
   /// The caller will block until the procedure is complete.

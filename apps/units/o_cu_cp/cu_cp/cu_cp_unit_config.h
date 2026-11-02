@@ -501,9 +501,9 @@ struct cu_cp_unit_qos_config {
 
 /// Configuration to enable/disable metrics per layer.
 struct cu_cp_unit_metrics_layer_config {
-  bool enable_ngap_metrics   = false;
+  bool enable_ngap_metrics   = true;
   bool enable_pdcp_metrics   = false;
-  bool enable_rrc_metrics    = false;
+  bool enable_rrc_metrics    = true;
   bool enable_cu_cp_executor = false;
 
   /// Returns true if one or more layers are enabled, false otherwise.

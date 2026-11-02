@@ -45,6 +45,51 @@ public:
   expected<nlohmann::json, std::string> execute(const nlohmann::json& json) override;
 };
 
+/// \brief Remote command that sets the scheduler limits of one UE: per-grant PRB floor/cap and HARQ retransmissions.
+///
+/// The UE is addressed by its DU UE index, the "ue" field of the scheduler metrics, and by one slice it uses.
+class ue_sched_config_remote_command : public app_services::remote_command
+{
+  odu::du_configurator& configurator;
+
+public:
+  explicit ue_sched_config_remote_command(odu::du_configurator& configurator_) : configurator(configurator_) {}
+
+  // See interface for documentation.
+  std::string_view get_name() const override { return "ue_sched_config_set"; }
+
+  // See interface for documentation.
+  std::string_view get_description() const override
+  {
+    return "Sets a UE's per-grant PRB limits (% of the carrier) and max HARQ retransmissions: {ue_index, plmn, sst, "
+           "[sd], [min_prb_policy_ratio], [max_prb_policy_ratio], [max_harq_retx]}";
+  }
+
+  // See interface for documentation.
+  expected<nlohmann::json, std::string> execute(const nlohmann::json& json) override;
+};
+
+/// \brief Remote command that installs an agent policy in a DU in-slot hook (TOSSI RAN agentic T1 tier).
+///
+/// Supported layer: "la" (link adaptation, see ocudu/scheduler/la_policy.h). One cell per call; "reset" turns every
+/// cell's policy off, which is what the agent kill switch sends.
+class agent_policy_remote_command : public app_services::remote_command
+{
+public:
+  // See interface for documentation.
+  std::string_view get_name() const override { return "agent_policy_set"; }
+
+  // See interface for documentation.
+  std::string_view get_description() const override
+  {
+    return "Sets an agent policy: {layer: la, pci, mode: off|shadow|active, [dl|ul_mcs_min], [dl|ul_mcs_max], "
+           "[dl|ul_mcs_backoff], [red_line_bler]} or {layer: la, reset: true}";
+  }
+
+  // See interface for documentation.
+  expected<nlohmann::json, std::string> execute(const nlohmann::json& json) override;
+};
+
 /// \brief Remote command that updates SIB contents without a cell restart.
 ///
 /// Supported SIBs: SIB2 (cell reselection), SIB3 (intra-frequency neighbors), SIB4 (inter-frequency neighbors).

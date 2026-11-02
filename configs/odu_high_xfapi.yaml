@@ -66,12 +66,29 @@ log:
   filename: odu_high.log
 
   all_level: warning
+  # UE signalling (DU manager, F1AP) for call-flow tracing; per-slot MAC/SCHED stay at warning.
+  du_level: info
+  f1ap_level: info
+  # RACH / CRC / UCI per UE for L1 tracing. Debug also logs Slot.indication and the TTI
+  # requests every slot (thousands of lines a second): set back to warning if the logger falls behind.
+  fapi_level: debug
+
+# Telemetry and control for an external NMS (cells, UEs, KPIs).
+remote_control:
+  enabled: true
+  bind_addr: 127.0.0.1
+  port: 8001
 
 metrics:
 
   enable_log: false
-  enable_json: false
+  enable_json: true
   enable_verbose: false
+  layers:
+    enable_sched_ue: true
+    enable_rlc: true
+  periodicity:
+    du_report_period: 1000
   autostart_stdout_metrics: true
 
 pcap:

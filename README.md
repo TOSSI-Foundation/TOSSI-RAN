@@ -3,12 +3,13 @@ SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
 SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 -->
 
-# OCUDU - Hardware-Accelerated Stack
+# TOSSI RAN
 
+<img src="docs/tossi-logo.png" alt="TOSSI" width="120"/>
 
-<img src="https://srs.io/wp-content/uploads/ocudu_color.png" alt="image" width="50%"/>
+**TOSSI RAN** is a 5G O-RAN CU/DU stack based on **OCUDU** and **OAI RAN** (OpenAirInterface). This tree is its hardware-accelerated CU/DU stack. It exposes live metrics and control to an external NMS over a remote-control WebSocket (see [External NMS interface](#external-nms-interface)).
 
-This is a 5G O-RAN CU/DU stack that adds three independent, opt-in hardware-acceleration paths:
+It adds three independent, opt-in hardware-acceleration paths:
 
 - **Hardware-accelerated LDPC encoding and decoding on Intel ACC100 vRAN accelerator cards**, dispatched through the DPDK BBDEV API. The accelerator path replaces the AVX2/AVX-512 software kernels for the two heaviest channel-coding stages (PDSCH encode, PUSCH decode).
 - **GPU-accelerated PRACH preamble detection on NVIDIA Ampere-class GPUs**, dispatched through a fused cuFFTDx kernel chain captured into a CUDA graph. The accelerator path replaces the AVX-512 FFTW software detector for the PRACH inner loop (correlation, IDFT, power accumulation, peak detection).
@@ -218,6 +219,41 @@ End-to-end 5G network slicing across the DU scheduler, DU/CU admission, and CU-C
 ## ML-based UL link adaptation
 
 Machine-learning uplink MCS selection for the scheduler. A gradient-boosted model predicts `P(crc_success | channel state, candidate MCS)`; at decision time the scheduler sweeps candidate MCS and picks the highest whose predicted success meets the configured BLER target, falling back to OLLA otherwise. Inference, dataset logging and online retraining are all gated by the `ml_mcs` YAML block and disabled by default. Full details: [`ml/ML_MCS.md`](ml/ML_MCS.md).
+
+---
+
+## External NMS interface
+
+Every gNB, CU and DU binary in this tree can be managed by an external NMS through the remote-control WebSocket. Enable it in the config; keep it on loopback (or behind an authenticated proxy), since the port itself is unauthenticated:
+
+```yaml
+remote_control:
+  enabled: true
+  bind_addr: 127.0.0.1
+  port: 8001            # 8002 for the CU of a split (configs/cu.yml), so both can run on one host
+metrics:
+  enable_json: true     # JSON metrics pushed to every subscriber
+  layers:               # per-layer telemetry, each opt-in
+    enable_sched_ue: true
+    enable_rlc: true
+    enable_du_low: true # PHY
+    enable_pdcp: true   # CU
+    enable_rrc: true    # CU: RRC, mobility, UE measurement reports
+    enable_ngap: true   # CU
+  periodicity:
+    du_report_period: 1000
+```
+
+Send `{"cmd": "metrics_subscribe"}` to receive the JSON metrics stream (`cells` with `cell_metrics`, `ue_list` and `event_list`; `rlc_metrics`; `du_low`; `cu-cp`; `cu-up`; `ru`); `metrics_unsubscribe` stops it. Every other command is a JSON object with `cmd` and its arguments, answered with one JSON reply:
+
+| Area | Commands |
+|---|---|
+| Cell administration (CU-CP) | `cell_status`, `cell_lock`, `cell_unlock`, `cell_bar`, `cell_unbar`, `sib_update` |
+| Mobility (CU-CP) | `trigger_handover`, `trigger_conditional_handover`, `mobility_report_config_set` / `_remove`, `mobility_periodic_report_set`, `mobility_neighbor_add` / `_remove`, `mobility_cell_set` / `_remove` |
+| UE (CU-CP, DU) | `ue_release` (to RRC_IDLE, optional redirect), `ue_sched_config_set` (per-UE PRB floor / cap and max HARQ retransmissions) |
+| Slicing (DU) | `rrm_policy_ratio_set` (per-slice min / max / dedicated PRB share) |
+| Link adaptation (DU) | `agent_policy_set` (in-DU link-adaptation policy: off / shadow / active, MCS bounds, BLER targets, red line; the scheduler's `cell_metrics.la_policy` reports its version, mode and reverts) |
+| Radio (DU, RU) | `ssb_set`, `ru_gain_set`, `ru_tx_time_offset_set` (SDR radios; Open Fronthaul RUs are configured over M-plane), `ntn_config_update` |
 
 ---
 

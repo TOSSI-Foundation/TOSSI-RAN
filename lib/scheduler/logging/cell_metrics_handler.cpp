@@ -12,6 +12,7 @@
 #include "ocudu/ran/prach/rach_config_common.h"
 #include "ocudu/ran/resource_allocation/rb_bitmap.h"
 #include "ocudu/ran/slot_point.h"
+#include "ocudu/scheduler/la_policy.h"
 #include "ocudu/scheduler/result/sched_result.h"
 #include "ocudu/scheduler/scheduler_rach_handler.h"
 #include <cmath>
@@ -677,6 +678,11 @@ void cell_metrics_handler::report_metrics()
   next_report->nof_failed_pdsch_allocs_late_harqs = data.nof_failed_pdsch_allocs_late_harqs;
   next_report->nof_failed_pusch_allocs_late_harqs = data.nof_failed_pusch_allocs_late_harqs;
   next_report->nof_filtered_events                = data.filtered_events_counter;
+  const la_policy::cell_status la                 = la_policy::store::instance().status(cell_cfg.params.pci);
+  next_report->la_policy_mode                     = static_cast<uint8_t>(la.md);
+  next_report->la_policy_version                  = la.version;
+  next_report->la_policy_reverted                 = la.reverted;
+  next_report->la_policy_shadow_diffs             = la.shadow_diffs;
   // Note: PUCCH is only allocated on full UL slots.
   next_report->pucch_tot_rb_usage_avg =
       data.nof_ul_slots > 0 ? static_cast<float>(data.pucch_rbs_used) / data.nof_ul_slots : 0;

@@ -23,7 +23,7 @@ struct ru_dummy_unit_metrics_config {
   /// Metrics configuration.
   app_helpers::metrics_config metrics_cfg;
   /// Flag that control RU metrics.
-  bool enable_ru_metrics = false;
+  bool enable_ru_metrics = true;
 };
 
 /// gNB app dummy Radio Unit configuration.

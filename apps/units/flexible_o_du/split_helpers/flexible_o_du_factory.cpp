@@ -11,6 +11,7 @@
 #include "apps/units/flexible_o_du/o_du_high/o_du_high_unit_factory.h"
 #include "apps/units/flexible_o_du/o_du_low/o_du_low_unit_factory.h"
 #include "commands/ntn_config_update_remote_command.h"
+#include "commands/ru_remote_commands.h"
 #include "flexible_o_du_impl.h"
 #include "metrics/flexible_o_du_metrics_builder.h"
 #include "ocudu/adt/format.h"
@@ -320,6 +321,7 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
   if (auto* controller = ru->get_controller().get_gain_controller()) {
     o_du.commands.cmdline.commands.push_back(std::make_unique<tx_gain_app_command>(*controller));
     o_du.commands.cmdline.commands.push_back(std::make_unique<rx_gain_app_command>(*controller));
+    o_du.commands.remote.push_back(std::make_unique<ru_gain_remote_command>(*controller));
   }
 
   // Create the RU CFO command.
@@ -330,6 +332,7 @@ o_du_unit flexible_o_du_factory::create_flexible_o_du(const o_du_unit_dependenci
   // Create the RU transmit time offset command.
   if (auto* controller = ru->get_controller().get_tx_time_offset_controller()) {
     o_du.commands.cmdline.commands.push_back(std::make_unique<tx_time_offset_app_command>(*controller));
+    o_du.commands.remote.push_back(std::make_unique<ru_tx_time_offset_remote_command>(*controller));
   }
 
   // The DU-high creates the NTN configuration manager only when at least one NTN cell is configured.

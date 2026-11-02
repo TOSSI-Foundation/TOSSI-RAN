@@ -247,6 +247,29 @@ async_task<du_param_config_response> du_manager_impl::handle_operator_config(con
   });
 }
 
+du_mac_sched_control_config_response
+du_manager_impl::handle_sync_ue_mac_scheduler_config(const du_mac_sched_control_config& reconf)
+{
+  sync_event                           ev;
+  du_mac_sched_control_config_response resp{false, false, false};
+
+  // Switch to DU manager execution context.
+  execute_until_success(
+      params.services.du_mng_exec, params.services.timers, [this, &reconf, &resp, tk = ev.get_token()]() mutable {
+        // Dispatch procedure in DU manager task scheduler, binding the token lifetime to the procedure completion.
+        schedule_async_task(
+            launch_async([this, &resp, &reconf, tk = std::move(tk)](coro_context<async_task<void>>& ctx) {
+              CORO_BEGIN(ctx);
+              CORO_AWAIT_VALUE(resp, launch_async<du_ue_ric_configuration_procedure>(reconf, ue_mng, params));
+              CORO_RETURN();
+            }));
+      });
+
+  // Block waiting for sync event token to go out of scope.
+  ev.wait();
+  return resp;
+}
+
 du_param_config_response du_manager_impl::handle_sync_operator_config(const du_param_config_request& req)
 {
   sync_event               ev;

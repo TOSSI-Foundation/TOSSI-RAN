@@ -209,6 +209,12 @@ struct scheduler_cell_metrics {
   unsigned nof_filtered_events = 0;
   /// Average number of RBs used for PUCCH per UL slot.
   float pucch_tot_rb_usage_avg = 0.0f;
+  /// Agent link-adaptation policy of the cell (see la_policy.h): mode (0 off, 1 shadow, 2 active), version, whether
+  /// the red line disarmed it, and decisions shadow mode would have changed.
+  uint8_t  la_policy_mode         = 0;
+  uint16_t la_policy_version      = 0;
+  bool     la_policy_reverted     = false;
+  uint32_t la_policy_shadow_diffs = 0;
 
   unsigned                                nof_error_indications = 0;
   std::chrono::microseconds               average_decision_latency{0};

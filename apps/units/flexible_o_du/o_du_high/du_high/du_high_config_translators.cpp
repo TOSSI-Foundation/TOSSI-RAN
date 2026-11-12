@@ -40,10 +40,12 @@ static ng_ran_high_accuracy_access_point_position_t
 make_trp_geo_coordinates_ha(const du_high_unit_cell_geo_coordinates_ha_config& cfg)
 {
   ng_ran_high_accuracy_access_point_position_t position;
-  // TS 23.032, Section 6.1a: N = floor((X/90)*2^31), X being the latitude in degrees [-90, 90].
-  position.latitude = static_cast<int64_t>(std::floor((cfg.latitude / 90.0) * 2147483648.0));
-  // TS 23.032, Section 6.1a: N = floor((X/180)*2^31), X being the longitude in degrees [-180, 180].
-  position.longitude = static_cast<int64_t>(std::floor((cfg.longitude / 180.0) * 2147483648.0));
+  // TS 23.032, Section 6.1a: N = floor((X/90)*2^31), X being the latitude in degrees [-90, 90]. X = 90 gives 2^31,
+  // one past the INTEGER (-2^31..2^31-1) of TS 38.455, which fails the whole TRP Information Response encoding.
+  position.latitude = std::min(static_cast<int64_t>(std::floor((cfg.latitude / 90.0) * 2147483648.0)), INT64_C(2147483647));
+  // TS 23.032, Section 6.1a: N = floor((X/180)*2^31), X being the longitude in degrees [-180, 180]. Same at X = 180.
+  position.longitude =
+      std::min(static_cast<int64_t>(std::floor((cfg.longitude / 180.0) * 2147483648.0)), INT64_C(2147483647));
   // TS 23.032, Section 6.3a: a = N*2^-7, a being the altitude in metres [-500, 10000].
   position.altitude                  = static_cast<int32_t>(std::lround(cfg.altitude * 128.0));
   position.uncertainty_semi_major    = cfg.uncertainty_semi_major;

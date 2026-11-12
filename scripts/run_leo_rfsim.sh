@@ -5,7 +5,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
 GNB=${GNB:-$HERE/build_ntn/apps/gnb/gnb}
-# Optional second -c overlay, e.g.
+# EXTRA_CFG: further -c overlays, space-separated, e.g. "configs/ntn/leo_nrppa.yml configs/ntn/tossi_core.yml"
 CFG=${CFG:-$HERE/configs/ntn/leo_rfsim_gnb.yml}
 UE_CONF=ue.ntn.leo.rfsim.conf
 # The OAI UE tree: the sibling of this repo that actually carries the config this script needs, so a stale
@@ -98,7 +98,7 @@ fi
 echo "== starting gNB  (log: $GNB_LOG)"
 # setsid + stdin from /dev/null: neither may touch the terminal. sudoers here has use_pty, and a sudo in the
 # background with a controlling terminal puts that terminal into raw mode and leaves it there.
-setsid sudo "$GNB" -c "$CFG" ${EXTRA_CFG:+-c "$EXTRA_CFG"} < /dev/null > "$GNB_STDOUT" 2>&1 &
+setsid sudo "$GNB" -c "$CFG" ${EXTRA_CFG:+$(printf -- "-c %s " $EXTRA_CFG)} < /dev/null > "$GNB_STDOUT" 2>&1 &
 disown   # no "Killed ..." job report when cleanup kills it
 
 # N2 is SCTP, so a TCP probe against 38412 proves nothing. Wait for the gNB to say the procedure succeeded.

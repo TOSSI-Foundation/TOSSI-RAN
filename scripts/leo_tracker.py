@@ -9,7 +9,7 @@ switches / handovers / UE state changes with pop-up notifications.
     ./scripts/leo_tracker.py /tmp/gnb_leo_sattrain.log         # one gNB, a satellite train
     ./scripts/leo_tracker.py /tmp/gnb_leo_sat1.log /tmp/gnb_leo_sat2.log --ue /tmp/ue_leo_ho.log
     ./scripts/leo_tracker.py /tmp/gnb_leo_nrppa.log --ue /tmp/ue_leo_nrppa.log   # positioning run
-    ./scripts/leo_tracker.py [gnb logs...] [--ue PATH] [--lmf CONTAINER|none] [--truth LAT,LON] [--port 8500] [--host 0.0.0.0]
+    ./scripts/leo_tracker.py [gnb logs...] [--ue PATH] [--lmf CONTAINER|'COMMAND'|none] [--truth LAT,LON] [--port 8500] [--host 0.0.0.0]
 
 Positioning (configs/ntn/leo_nrppa.yml runs): gNB Rx-Tx and UL-RTOA from the NRPPa MeasurementResponse the gNB
 logs at nrppa_level debug, SRS reception and TA commands from the PHY/MAC lines, DL-PRS ToA and LPP exchanges from
@@ -23,7 +23,7 @@ incrementally, so a long run keeps its whole history, and a log that is recreate
 Works on finished logs as well as live ones. The UE log has no timestamps; its events carry the time the tracker
 first saw them, marked with a ~.
 """
-import collections, http.server, json, math, os, re, socketserver, subprocess, sys, threading, time
+import collections, http.server, shlex, json, math, os, re, socketserver, subprocess, sys, threading, time
 from datetime import datetime, timedelta, timezone
 
 PAIR = ["/tmp/gnb_leo_sat1.log", "/tmp/gnb_leo_sat2.log"]
@@ -96,7 +96,11 @@ class LmfLog:
     def _run(self):
         while True:
             try:
-                proc = subprocess.Popen(["docker", "logs", "-f", "--tail", "20000", self.container],
+                # A container name, or a whole command when the LMF runs elsewhere (contains a space), e.g.
+                # "ssh three@192.168.1.113 kubectl -n aether-5gc logs -f --tail 20000 deploy/lmf".
+                cmd = (shlex.split(self.container) if " " in self.container
+                       else ["docker", "logs", "-f", "--tail", "20000", self.container])
+                proc = subprocess.Popen(cmd,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
                 for line in proc.stdout:
                     self._line(line)

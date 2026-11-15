@@ -39,7 +39,10 @@ cell_cfg:
 
   geo_coordinates:
     high_accuracy:
-      latitude: 90.0
+      # not 90.0: that encodes to 2^31, one past the NRPPa INTEGER (TS 38.455), and the gNB discards the whole
+      # TRP Information Response ("Failed to pack message in TRPInfoResponse"); 942d310ccb clamps it in the DU, the
+      # 26.10 image (ba333) has no such clamp. 1e-7 deg is ~1 cm at the pole.
+      latitude: 89.9999999
       longitude: 0.0
       altitude: 0
 

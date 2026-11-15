@@ -10,13 +10,14 @@
 
 namespace ocudu {
 
-/// \brief Returns true when the given RF device driver is a simulated radio (no hardware timing).
+/// \brief Returns true when the RF device driver takes per-channel ZMQ socket addresses (tx_port, rx_port).
 ///
-/// Simulation drivers require blocking-mode operation, sequential lower PHY execution and slot-sized
-/// baseband buffers instead of the real-time profiles used with hardware radios.
-inline bool is_simulation_driver(const std::string& device_driver)
+/// The zmq driver always does; the sionna driver only over its zmq transport ("transport=zmq" in the device
+/// arguments). Over its default rfsimulator transport sionna takes no per-channel arguments, as the rfsimulator.
+inline bool needs_zmq_channel_ports(const std::string& device_driver, const std::string& device_args)
 {
-  return device_driver == "zmq" || device_driver == "sionna";
+  return device_driver == "zmq" ||
+         (device_driver == "sionna" && device_args.find("transport=zmq") != std::string::npos);
 }
 
 /// Expert SDR Radio Unit configuration.

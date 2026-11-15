@@ -193,7 +193,7 @@ static void generate_radio_config(radio_configuration::radio&                   
       tx_ch_config.gain_dB = ru_cfg.tx_gain_dB;
 
       // Add the TX ports.
-      if (is_simulation_driver(ru_cfg.device_driver)) {
+      if (needs_zmq_channel_ports(ru_cfg.device_driver, ru_cfg.device_arguments)) {
         if (sector_id * cell.nof_tx_antennas + port_id >= zmq_tx_addr.size()) {
           report_error("ZMQ transmission channel arguments out of bounds\n");
         }
@@ -217,7 +217,7 @@ static void generate_radio_config(radio_configuration::radio&                   
       rx_ch_config.gain_dB = ru_cfg.rx_gain_dB;
 
       // Add the RX ports.
-      if (is_simulation_driver(ru_cfg.device_driver)) {
+      if (needs_zmq_channel_ports(ru_cfg.device_driver, ru_cfg.device_arguments)) {
         if (sector_id * cell.nof_rx_antennas + port_id >= zmq_rx_addr.size()) {
           report_error("ZMQ reception channel arguments out of bounds\n");
         }

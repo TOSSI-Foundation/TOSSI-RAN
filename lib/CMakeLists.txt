@@ -54,3 +54,7 @@ endif ()
 add_subdirectory(ocudulog)
 add_subdirectory(ocuduvec)
 add_subdirectory(support)
+
+if (ENABLE_DAPP)
+    add_subdirectory(dapp)
+endif ()

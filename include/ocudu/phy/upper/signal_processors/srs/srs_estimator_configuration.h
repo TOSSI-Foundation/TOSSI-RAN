@@ -32,6 +32,10 @@ struct srs_estimator_configuration {
   srs_resource_configuration resource;
   /// Receive port list.
   static_vector<uint8_t, srs_constants::max_nof_rx_ports> ports;
+  /// DU-local cell identifier used for dApp runtime attribution.
+  uint32_t cell_id = 0;
+  /// Producer shard identifier within the cell.
+  uint32_t producer_shard = 0;
 };
 
 } // namespace ocudu

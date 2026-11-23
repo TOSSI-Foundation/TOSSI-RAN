@@ -23,6 +23,7 @@ namespace ocudu {
 
 class task_executor;
 class upper_phy_rg_gateway;
+class upper_phy_dapp_hook_provider;
 class upper_phy_rx_symbol_request_notifier;
 
 /// Configuration parameters for uplink processors.
@@ -39,6 +40,8 @@ struct uplink_processor_config {
   unsigned nof_rb;
   /// PUSCH allocation maximum number of layers.
   unsigned max_nof_layers;
+  /// Uplink processor index within the sector; identifies the dApp observation producer.
+  uint32_t producer_shard = 0;
 };
 
 /// Uplink processor factory.
@@ -388,6 +391,8 @@ struct upper_phy_factory_dependencies {
   ///
   /// if the optional is not set, a software PUSCH decoder factory will be used.
   std::optional<std::shared_ptr<hal::hw_accelerator_pusch_dec_factory>> hw_decoder_factory;
+  /// Optional dApp hook provider (Class C observation). Empty keeps the conventional factory graph.
+  std::shared_ptr<upper_phy_dapp_hook_provider> dapp_hooks;
 };
 
 /// Creates and returns an upper PHY factory.

@@ -1,0 +1,41 @@
+# C4: Class-C spectrum authority + Class-B scheduler in authority (interference map -> PRB avoidance).
+cell_cfg:
+  # Periodic SRS feeds the Class-C SRS-ISAC producer. period_ms >= TDD period (5 ms).
+  srs:
+    type_enabled: periodic
+    period_ms: 5
+
+dapp:
+  catalog_root: /opt/ocudu/dapps
+  native_preflight_helper: /opt/tossi/install/bin/ocudu-dapp-preflight
+  package_signature_mode: allow_unsigned
+  minimum_trust_policy_epoch: 0
+  local_e3:
+    socket_path: /run/ocudu/dapp-management.sock
+  e3ap_sctp:
+    bind_address: 127.0.0.1   # no auth on E3: loopback only
+    port: 36423
+  scheduler_evaluation_only: false
+  scheduler_allow_mcs: true
+  scheduler_allow_prb_limits: true
+  scheduler_allow_prb_preference: true
+  scheduler_allow_prb_assignment: true
+  scheduler_allow_tpc: true
+  scheduler_allow_layers: true
+  package_manifests:
+    - ref_scheduler_cpu.manifest.json
+    - ref_spectrum_cpu.manifest.json
+    - ref_srs_isac_cpu.manifest.json
+  initial_instances:
+    - package_manifest: ref_scheduler_cpu.manifest.json
+      placement: in_process
+      backend: cpu
+      target: active
+    - package_manifest: ref_spectrum_cpu.manifest.json
+      placement: in_process
+      backend: cpu
+      target: active
+    - package_manifest: ref_srs_isac_cpu.manifest.json
+      placement: in_process
+      backend: cpu
+      target: active

@@ -15,6 +15,7 @@
 #include "ocudu/adt/format.h"
 #include "ocudu/phy/metrics/phy_metrics_factories.h"
 #include "ocudu/phy/support/support_factories.h"
+#include "ocudu/phy/upper/dapp/upper_phy_dapp_hook_provider.h"
 #include "ocudu/phy/upper/channel_estimation.h"
 #include "ocudu/phy/upper/channel_processors/pdcch/factories.h"
 #include "ocudu/phy/upper/channel_processors/pdsch/factories.h"
@@ -71,6 +72,7 @@ public:
                                 std::shared_ptr<srs_estimator_factory>           srs_factory_,
                                 std::shared_ptr<resource_grid_factory>           grid_factory_,
                                 std::shared_ptr<phy_tap_factory>                 tap_factory_,
+                                std::shared_ptr<upper_phy_dapp_hook_provider>    dapp_hooks_,
                                 uplink_processor_impl::task_executor_collection& task_executors_) :
     pucch_factory(std::move(pucch_factory_)),
     pusch_factory(std::move(pusch_factory_)),
@@ -78,7 +80,8 @@ public:
     srs_factory(std::move(srs_factory_)),
     grid_factory(std::move(grid_factory_)),
     task_executors(task_executors_),
-    tap_factory(std::move(tap_factory_))
+    tap_factory(std::move(tap_factory_)),
+    dapp_hooks(std::move(dapp_hooks_))
   {
     report_fatal_error_if_not(prach_factory, "Invalid PRACH factory.");
     report_fatal_error_if_not(pusch_factory, "Invalid PUSCH factory.");
@@ -104,12 +107,7 @@ public:
         grid_factory->create(config.nof_rx_ports, MAX_NSYMB_PER_SLOT, config.nof_rb * NOF_SUBCARRIERS_PER_RB);
     report_fatal_error_if_not(grid, "Invalid SRS estimator.");
 
-    // If a TAP factory is provided, create the PHY TAP and pass it to the uplink processor.
-    std::unique_ptr<phy_tap> ul_tap;
-    if (tap_factory) {
-      ul_tap = tap_factory->create();
-      report_fatal_error_if_not(ul_tap, "Invalid PHY TAP.");
-    }
+    std::unique_ptr<phy_tap> ul_tap = create_tap(config);
 
     return std::make_unique<uplink_processor_impl>(std::move(prach),
                                                    std::move(pusch_proc),
@@ -143,12 +141,7 @@ public:
         grid_factory->create(config.nof_rx_ports, MAX_NSYMB_PER_SLOT, config.nof_rb * NOF_SUBCARRIERS_PER_RB);
     report_fatal_error_if_not(grid, "Invalid SRS estimator.");
 
-    // If a TAP factory is provided, create the PHY TAP and pass it to the uplink processor.
-    std::unique_ptr<phy_tap> ul_tap;
-    if (tap_factory) {
-      ul_tap = tap_factory->create();
-      report_fatal_error_if_not(ul_tap, "Invalid PHY TAP.");
-    }
+    std::unique_ptr<phy_tap> ul_tap = create_tap(config);
     return std::make_unique<uplink_processor_impl>(std::move(prach),
                                                    std::move(pusch_proc),
                                                    std::move(pucch_proc),
@@ -171,6 +164,21 @@ public:
   }
 
 private:
+  /// Creates the optional PHY TAP, wrapped by the dApp spectrum producer when dApp hooks are present.
+  std::unique_ptr<phy_tap> create_tap(const uplink_processor_config& config)
+  {
+    std::unique_ptr<phy_tap> tap;
+    if (tap_factory) {
+      tap = tap_factory->create();
+      report_fatal_error_if_not(tap, "Invalid PHY TAP.");
+    }
+    if (dapp_hooks) {
+      tap = dapp_hooks->wrap_phy_tap({config.sector, config.producer_shard}, std::move(tap));
+      report_fatal_error_if_not(tap, "Invalid dApp PHY tap wrapper.");
+    }
+    return tap;
+  }
+
   std::shared_ptr<pucch_processor_factory>        pucch_factory;
   std::shared_ptr<pusch_processor_factory>        pusch_factory;
   std::shared_ptr<prach_detector_factory>         prach_factory;
@@ -178,6 +186,7 @@ private:
   std::shared_ptr<resource_grid_factory>          grid_factory;
   uplink_processor_impl::task_executor_collection task_executors;
   std::shared_ptr<phy_tap_factory>                tap_factory;
+  std::shared_ptr<upper_phy_dapp_hook_provider>   dapp_hooks;
 };
 
 /// \brief Factory to create single executor downlink processors.
@@ -406,6 +415,7 @@ private:
         .nof_rx_ports   = config.nof_rx_ports,
         .nof_rb         = config.nof_rb,
         .max_nof_layers = config.max_nof_layers,
+        .producer_shard = config.producer_shard,
     };
 
     // Add new sector in the printer backend.
@@ -698,6 +708,11 @@ create_ul_processor_factory(const upper_phy_factory_configuration& config,
   std::shared_ptr<srs_estimator_factory> srs_factory =
       create_srs_estimator_generic_factory(sequence_factory, ta_est_factory, doa_factory, config.ul_bw_rb);
   report_fatal_error_if_not(srs_factory, "Invalid SRS estimator factory.");
+  if (dependencies.dapp_hooks) {
+    srs_factory = dependencies.dapp_hooks->decorate_srs_estimator(
+        std::move(srs_factory), dependencies.executors.srs_executor.max_concurrency, config.ul_bw_rb);
+    report_fatal_error_if_not(srs_factory, "Invalid dApp-decorated SRS estimator factory.");
+  }
 
   // Create SRS estimator pool factory if more than one thread is used.
   if (dependencies.executors.srs_executor.max_concurrency > 1) {
@@ -1005,6 +1020,7 @@ create_ul_processor_factory(const upper_phy_factory_configuration& config,
                                                       std::move(srs_factory),
                                                       rg_factory,
                                                       std::move(tap_factory),
+                                                      dependencies.dapp_hooks,
                                                       ul_task_executors);
   report_fatal_error_if_not(factory, "Invalid Uplink processor factory.");
 
@@ -1043,6 +1059,7 @@ create_ul_processor_pool(uplink_processor_factory&              factory,
                                               .max_nof_layers = config.pusch_max_nof_layers};
 
     for (unsigned count = 0; count != config.nof_ul_rg; ++count) {
+      ul_proc_config.producer_shard = count;
       // Create an uplink processor.
       std::unique_ptr<uplink_processor> ul_proc;
       if (factory_config.log_level != ocudulog::basic_levels::none) {
@@ -1056,6 +1073,7 @@ create_ul_processor_pool(uplink_processor_factory&              factory,
     }
 
     config_pool.ul_processors.push_back(std::move(info));
+    ul_proc_config.producer_shard = config.nof_ul_rg;
     if (factory_config.log_level != ocudulog::basic_levels::none) {
       config_pool.default_processor = factory.create(ul_proc_config, logger, factory_config.enable_logging_broadcast);
     } else {

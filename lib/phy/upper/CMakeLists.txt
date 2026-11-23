@@ -45,6 +45,14 @@ target_link_libraries(ocudu_upper_phy
         ocudu_uplink_processor
         ocudu_upper_phy_metrics)
 
+if(ENABLE_DAPP)
+    # Cold-path control context used by the native dApp adapters. CPU-only here (no CUDA_ACCEL_FOUND).
+    add_library(ocudu_native_control_context STATIC dapp/native_cuda_control_context.cpp)
+    add_subdirectory(dapp)
+    target_link_libraries(ocudu_upper_phy ocudu_phy_dapp_adapters)
+    target_link_libraries(ocudu_upper_phy ${CMAKE_DL_LIBS})
+endif()
+
 add_library(log_likelihood_ratio log_likelihood_ratio.cpp)
 target_link_libraries(log_likelihood_ratio ocuduvec)
 

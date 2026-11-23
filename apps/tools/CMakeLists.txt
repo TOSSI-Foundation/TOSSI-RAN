@@ -1,0 +1,10 @@
+if (ENABLE_E3 AND ENABLE_E3_ASN1_CODEC)
+  add_subdirectory(dappctl)
+endif ()
+
+if (ENABLE_DAPP)
+  add_subdirectory(dapp_preflight)
+  if (NOT DISABLE_MBEDTLS)
+    add_subdirectory(dapp_package)
+  endif ()
+endif ()

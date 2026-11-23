@@ -3,6 +3,9 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "flexible_o_du_impl.h"
+#ifdef OCUDU_FLEXIBLE_DU_DAPP
+#include "apps/services/dapp/dapp_service.h"
+#endif
 #include "ocudu/du/du_low/du_low.h"
 #include "ocudu/du/du_low/o_du_low.h"
 #include "ocudu/du/o_du.h"
@@ -47,6 +50,11 @@ void flexible_o_du_impl::stop()
   fapi_split_trace::event("RU_SETUP", "DU-CU monolithic: RU controller stopped");
   du->get_operation_controller().stop();
   fapi_split_trace::event("RU_SETUP", "DU-CU monolithic: ODU-DU stopped");
+#ifdef OCUDU_FLEXIBLE_DU_DAPP
+  if (dapp) {
+    dapp->stop();
+  }
+#endif
 }
 
 void flexible_o_du_impl::add_ru(std::unique_ptr<radio_unit> active_ru)
@@ -89,3 +97,11 @@ void flexible_o_du_impl::add_du(std::unique_ptr<odu::o_du> active_du)
                             "DU-CU monolithic: sector %u ru_error_adapt mapped to upper_phy error_handler", i);
   }
 }
+
+#ifdef OCUDU_FLEXIBLE_DU_DAPP
+void flexible_o_du_impl::add_dapp_service(std::unique_ptr<app_services::dapp_service> active_service)
+{
+  dapp = std::move(active_service);
+  ocudu_assert(dapp, "Cannot set an invalid dApp service");
+}
+#endif

@@ -25,10 +25,12 @@
 #include "ocudu/scheduler/scheduler_metrics.h"
 #include <map>
 #include <optional>
+#include <memory>
 
 namespace ocudu {
 
 class timer_manager;
+class scheduler_dapp_hook_provider;
 
 namespace ocudu_ntn {
 class ntn_doppler_compensation_handler;
@@ -109,6 +111,8 @@ struct du_high_dependencies {
   /// deployments that apply no Doppler compensation, in which case the computed values are simply not applied. It
   /// must outlive the DU-high.
   ocudu_ntn::ntn_doppler_compensation_handler* ntn_doppler_handler = nullptr;
+  /// Optional construction-time scheduler policy decorator.
+  std::shared_ptr<scheduler_dapp_hook_provider> dapp_hooks;
 };
 
 } // namespace odu

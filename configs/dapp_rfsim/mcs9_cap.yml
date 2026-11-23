@@ -1,0 +1,4 @@
+# rfsim workaround: DL from this DU to the OAI nrUE fails above ~MCS 9 on Sionna rfsim (99% BLER at MCS 19).
+cell_cfg:
+  pdsch:
+    max_ue_mcs: 9

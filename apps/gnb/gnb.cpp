@@ -17,6 +17,7 @@
 #include "apps/services/metrics/metrics_manager.h"
 #include "apps/services/metrics/metrics_notifier_proxy.h"
 #include "apps/services/remote_control/remote_server.h"
+#include "apps/services/sensing/sensing_service.h"
 #include "apps/services/worker_manager/worker_manager.h"
 #include "apps/units/flexible_o_du/flexible_o_du_application_unit.h"
 #include "apps/units/flexible_o_du/o_du_high/du_high/du_high_config.h"
@@ -45,6 +46,7 @@
 #include "ocudu/gtpu/gtpu_teid_pool_factory.h"
 #include "ocudu/instrumentation/traces/scheduler_event_tracer.h"
 #include "ocudu/ngap/gateways/n2_connection_client_factory.h"
+#include "ocudu/ran/band_helper.h"
 #include "ocudu/support/backtrace.h"
 #include "ocudu/support/config_parsers.h"
 #include "ocudu/support/cpu_features.h"
@@ -546,6 +548,13 @@ int main(int argc, char** argv)
   for (auto& metric : o_cuup_unit.metrics) {
     metrics_configs.push_back(std::move(metric));
   }
+  // Sensing: the tap's ring must exist before the lower PHY starts.
+  bool sensing_error = false;
+  auto sensing       = app_services::sensing_service::create(gnb_cfg.sensing_cfg, sensing_error);
+  if (sensing_error) {
+    return 1;
+  }
+
   // Create O-DU dependencies.
   o_du_unit_dependencies odu_dependencies;
   odu_dependencies.workers                = &workers;
@@ -631,6 +640,20 @@ int main(int argc, char** argv)
   // Start metrics manager.
   metrics_mngr.start();
 
+  if (sensing) {
+    const auto& cell = o_du_app_unit->get_o_du_high_unit_config().du_high_cfg.config.cells_cfg.front().cell;
+    nr_band     band = cell.band.value_or(band_helper::get_band_from_dl_arfcn(cell.dl_f_ref_arfcn));
+    app_services::sensing_gnb_info info;
+    info.gnb_id            = gnb_cfg.gnb_id.id;
+    info.gnb_id_bit_length = gnb_cfg.gnb_id.bit_length;
+    info.ran_node_name     = gnb_cfg.ran_node_name;
+    info.numerology        = to_numerology_value(cell.common_scs);
+    info.nof_prbs          = band_helper::get_n_rbs_from_bw(
+        cell.channel_bw_mhz, cell.common_scs, band_helper::get_freq_range(band));
+    info.nof_antennas_ul = cell.nof_antennas_ul;
+    sensing->start(info);
+  }
+
   {
     app_services::application_message_banners app_banner(
         app_name,
@@ -646,6 +669,10 @@ int main(int argc, char** argv)
     while (is_app_running) {
       std::this_thread::sleep_for(std::chrono::milliseconds(250));
     }
+  }
+
+  if (sensing) {
+    sensing->stop();
   }
 
   // Stop metrics manager.

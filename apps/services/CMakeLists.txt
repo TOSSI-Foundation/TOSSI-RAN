@@ -12,6 +12,7 @@ add_subdirectory(buffer_pool)
 add_subdirectory(cmdline)
 add_subdirectory(metrics)
 add_subdirectory(remote_control)
+add_subdirectory(sensing)
 add_subdirectory(worker_manager)
 if (ENABLE_DAPP)
   add_subdirectory(dapp)
@@ -25,6 +26,7 @@ target_link_libraries(ocudu_app_services INTERFACE
         ocudu_metrics_app_service
         ocudu_remote_control_app_service
         ocudu_resource_usage_app_service
+        ocudu_sensing_app_service
         ocudu_worker_manager_app_service)
 if (ENABLE_DAPP)
   target_link_libraries(ocudu_app_services INTERFACE ocudu_dapp_app_service)

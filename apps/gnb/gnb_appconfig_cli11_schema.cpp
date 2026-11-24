@@ -11,6 +11,7 @@
 #include "apps/services/buffer_pool/buffer_pool_appconfig_cli11_schema.h"
 #include "apps/services/metrics/metrics_config_cli11_schema.h"
 #include "apps/services/remote_control/remote_control_appconfig_cli11_schema.h"
+#include "apps/services/sensing/sensing_appconfig_cli11_schema.h"
 #include "apps/services/worker_manager/worker_manager_cli11_schema.h"
 #include "apps/units/flexible_o_du/o_du_high/du_high/du_high_config.h"
 #include "apps/units/o_cu_cp/cu_cp/cu_cp_unit_config.h"
@@ -86,6 +87,9 @@ void ocudu::configure_cli11_with_gnb_appconfig_schema(CLI::App& app, gnb_appconf
 
   // Remote control section.
   configure_cli11_with_remote_control_appconfig_schema(app, gnb_cfg.remote_control_config);
+
+  // Sensing section.
+  configure_cli11_with_sensing_appconfig_schema(app, gnb_cfg.sensing_cfg);
 }
 
 void ocudu::autoderive_gnb_parameters_after_parsing(CLI::App& app, gnb_appconfig& config)

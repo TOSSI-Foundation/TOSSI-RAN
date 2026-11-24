@@ -3,6 +3,7 @@
 // Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
 
 #include "lower_phy_baseband_processor.h"
+#include "sensing_tap.h"
 #include "ocudu/adt/format.h"
 #include "ocudu/adt/interval.h"
 #include "ocudu/instrumentation/traces/ru_traces.h"
@@ -126,6 +127,11 @@ void lower_phy_baseband_processor::dl_process(baseband_gateway_timestamp timesta
   // Transmit buffer.
   transmitter.transmit(result.buffer->get_reader(), result.metadata);
 
+  // Sensing tap (OCUDU_SENSING_TAP): the transmitted samples at their radio timestamp.
+  if (sensing_tap* tap = sensing_tap::get(srate.to_Hz<double>())) {
+    tap->write(sensing_tap::type_tx, result.metadata.ts, result.buffer->get_reader());
+  }
+
   ru_tracer << trace_event("transmit_baseband", tx_tp);
 
   // Update last buffer size.
@@ -154,6 +160,11 @@ void lower_phy_baseband_processor::ul_process()
 
   // Update last timestamp.
   last_rx_timestamp.store(rx_metadata.ts + rx_buffer->get_nof_samples(), std::memory_order_release);
+
+  // Sensing tap (OCUDU_SENSING_TAP): all received samples, also during downlink symbols (the monostatic echoes).
+  if (sensing_tap* tap = sensing_tap::get(srate.to_Hz<double>())) {
+    tap->write(sensing_tap::type_rx, rx_metadata.ts, rx_buffer->get_reader());
+  }
 
   // Queue uplink buffer processing.
   report_fatal_error_if_not(uplink_executor.defer([this, ul_buffer = std::move(rx_buffer), rx_metadata]() mutable {

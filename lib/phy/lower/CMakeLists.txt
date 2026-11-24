@@ -10,7 +10,8 @@ add_subdirectory(amplitude_controller)
 add_library(ocudu_lower_phy STATIC
         lower_phy_baseband_processor.cpp
         lower_phy_factory.cpp
-        lower_phy_impl.cpp)
+        lower_phy_impl.cpp
+        sensing_tap.cpp)
 target_link_libraries(ocudu_lower_phy
         ocudu_dft
         ocudu_lower_phy_adaptors

@@ -129,6 +129,8 @@ void lower_phy_baseband_processor::dl_process(baseband_gateway_timestamp timesta
 
   // Sensing tap (OCUDU_SENSING_TAP): the transmitted samples at their radio timestamp.
   if (sensing_tap* tap = sensing_tap::get(srate.to_Hz<double>())) {
+    // SFN 0 starts at start_time_sfn0 of the processing time, transmitted tx_time_offset later.
+    tap->set_sfn0_reference(static_cast<int64_t>(start_time_sfn0 + tx_time_offset));
     tap->write(sensing_tap::type_tx, result.metadata.ts, result.buffer->get_reader());
   }
 

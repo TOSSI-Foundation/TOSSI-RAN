@@ -130,16 +130,25 @@ bool sensing_service::start(const sensing_gnb_info& info)
   }
   phases += "]";
   std::string json = fmt::format(
-      "{{\"senf_addr\":{},\"senf_port\":{},\"bind_addr\":{},\"gnb_id\":{},\"gnb_id_bit_length\":{},"
-      "\"ran_node_name\":{},\"numerology\":{},\"nof_prbs\":{},\"array_nh\":{},\"array_nv\":{},"
+      "{{\"senf_addr\":{},\"senf_port\":{},\"bind_addr\":{},\"ppid\":{},\"dscp\":{},\"plmn\":{},\"gnb_id\":{},"
+      "\"gnb_id_bit_length\":{},\"ran_node_name\":{},\"area_radius_m\":{},\"area_min_altitude_m\":{},"
+      "\"area_max_altitude_m\":{},\"position_uncertainty_m\":{},"
+      "\"numerology\":{},\"nof_prbs\":{},\"array_nh\":{},\"array_nv\":{},"
       "\"latitude\":{},\"longitude\":{},\"height_m\":{},\"bearing_deg\":{},\"port_phase_deg\":{},"
       "\"range_offset_m\":{},\"dets_file\":{},\"log_file\":{},\"threads\":{}}}",
       json_str(cfg.senf_addr),
       cfg.senf_port,
       json_str(cfg.bind_addr),
+      cfg.ppid,
+      cfg.dscp,
+      json_str(info.plmn),
       info.gnb_id,
       info.gnb_id_bit_length,
       json_str(info.ran_node_name),
+      cfg.area_radius_m,
+      cfg.area_min_altitude_m,
+      cfg.area_max_altitude_m,
+      cfg.position_uncertainty_m,
       info.numerology,
       info.nof_prbs,
       cfg.array_nh,
@@ -163,8 +172,9 @@ bool sensing_service::start(const sensing_gnb_info& info)
     return false;
   }
   running = true;
-  fmt::print("Sensing: started, gNB {} reporting to the SenF at {}:{}, array {}x{}, mu={} {} PRBs\n",
+  fmt::print("Sensing: started, gNB {} (PLMN {}) reporting to the SenF at {}:{}, array {}x{}, mu={} {} PRBs\n",
              info.gnb_id,
+             info.plmn,
              cfg.senf_addr,
              cfg.senf_port,
              cfg.array_nh,

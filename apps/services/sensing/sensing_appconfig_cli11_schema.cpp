@@ -17,6 +17,20 @@ void ocudu::configure_cli11_with_sensing_appconfig_schema(CLI::App& app, sensing
       ->capture_default_str()
       ->check(CLI::Range(1, 65535));
   add_option(*s, "--bind_addr", config.bind_addr, "Local address of the Ns association");
+  add_option(*s, "--ppid", config.ppid, "SCTP payload protocol identifier of NsAP")->capture_default_str();
+  add_option(*s, "--dscp", config.dscp, "DSCP of the Ns packets (0: unmarked)")
+      ->capture_default_str()
+      ->check(CLI::Range(0, 63));
+  add_option(*s, "--area_radius_m", config.area_radius_m, "Supported sensing area: radius around the TRP, m")
+      ->capture_default_str()
+      ->check(CLI::Range(50.0, 3276750.0));
+  add_option(*s, "--area_min_altitude_m", config.area_min_altitude_m, "Supported sensing area: lowest altitude, m")
+      ->capture_default_str();
+  add_option(*s, "--area_max_altitude_m", config.area_max_altitude_m, "Supported sensing area: highest altitude, m")
+      ->capture_default_str();
+  add_option(*s, "--position_uncertainty_m", config.position_uncertainty_m, "TRP position uncertainty (68 %), m")
+      ->capture_default_str()
+      ->check(CLI::Range(0.0, 1000.0));
   add_option(*s, "--ring_size_mb", config.ring_size_mb, "Sensing tap ring size, MiB")
       ->capture_default_str()
       ->check(CLI::Range(16, 4096));

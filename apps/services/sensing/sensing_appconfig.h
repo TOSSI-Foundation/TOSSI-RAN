@@ -16,10 +16,22 @@ struct sensing_appconfig {
   bool enabled = false;
   /// Sensing function library (TOSSI SenF repository, cmd/ocudu-sensing).
   std::string library = "libsenf_sensing.so";
-  /// SenF Ns endpoint, and the local address of the SCTP association (empty: any).
+  /// SenF Ns endpoint (configured: TS 23.137 and TR 38.765 define no SenF discovery by the gNB), and the local address
+  /// of the SCTP association (empty: any). The gNB establishes the association (TS 38.482 clause 7).
   std::string senf_addr;
   unsigned    senf_port = 38500;
   std::string bind_addr;
+  /// SCTP payload protocol identifier of NsAP (TS 38.482: to be assigned by IANA) and the DSCP of the association's
+  /// packets (TS 38.482: Diffserv marking shall be supported; 0 unmarked).
+  unsigned ppid = 0;
+  unsigned dscp = 0;
+  /// Supported sensing area sent in Ns Setup: a circle around the TRP (m) and an altitude band (m above the
+  /// ellipsoid).
+  double area_radius_m       = 1000;
+  double area_min_altitude_m = -100;
+  double area_max_altitude_m = 1000;
+  /// 68 % uncertainty of the TRP position, m (TRP location assistance information, TR 38.765 5.3).
+  double position_uncertainty_m = 0;
   /// Ring of the sensing tap, MiB, and an optional shared memory file of it (to also read it from another process).
   unsigned    ring_size_mb = 256;
   std::string tap_file;

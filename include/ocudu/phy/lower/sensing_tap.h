@@ -26,7 +26,9 @@ namespace ocudu {
 /// crosses the end of the ring: when it would not fit, the writer skips to the start, writing a type 0 (padding)
 /// record header first if there is room for one. Positions are byte counts since the start (monotonic); the offset in
 /// the ring is the position modulo ring_size. write_pos is published after the record is complete. srate_Hz is 0
-/// until the lower PHY's first buffer.
+/// until the lower PHY's first buffer. sfn0_timestamp (version 2) is the radio timestamp at which SFN 0, slot 0 starts
+/// in the transmitted signal, valid once sfn0_known is 1: the sensing derives the SFN and slot of its measurements
+/// from it (TS 38.483 9.2.1.17).
 class sensing_tap
 {
 public:
@@ -43,6 +45,8 @@ public:
     std::atomic<double>   srate_Hz;
     std::atomic<uint64_t> write_pos;
     std::atomic<uint64_t> records;
+    std::atomic<int64_t>  sfn0_timestamp;
+    std::atomic<uint32_t> sfn0_known;
   };
 
   struct tap_record_header {
@@ -65,6 +69,16 @@ public:
   ///
   /// The first call stores the sample rate in the header.
   static sensing_tap* get(double srate_Hz);
+
+  /// Publishes the radio timestamp at which SFN 0, slot 0 starts in the transmitted signal.
+  void set_sfn0_reference(int64_t radio_timestamp)
+  {
+    if (header->sfn0_known.load(std::memory_order_relaxed) == 0 ||
+        header->sfn0_timestamp.load(std::memory_order_relaxed) != radio_timestamp) {
+      header->sfn0_timestamp.store(radio_timestamp, std::memory_order_relaxed);
+      header->sfn0_known.store(1, std::memory_order_release);
+    }
+  }
 
   /// Copies one baseband buffer into the ring.
   void write(uint32_t type, baseband_gateway_timestamp timestamp, const baseband_gateway_buffer_reader& buffer);

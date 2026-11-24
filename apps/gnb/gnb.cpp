@@ -647,6 +647,7 @@ int main(int argc, char** argv)
     info.gnb_id            = gnb_cfg.gnb_id.id;
     info.gnb_id_bit_length = gnb_cfg.gnb_id.bit_length;
     info.ran_node_name     = gnb_cfg.ran_node_name;
+    info.plmn              = cell.plmn;
     info.numerology        = to_numerology_value(cell.common_scs);
     info.nof_prbs          = band_helper::get_n_rbs_from_bw(
         cell.channel_bw_mhz, cell.common_scs, band_helper::get_freq_range(band));

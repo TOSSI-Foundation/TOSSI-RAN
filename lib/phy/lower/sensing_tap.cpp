@@ -3,6 +3,7 @@
 
 #include "ocudu/phy/lower/sensing_tap.h"
 #include "ocudu/support/ocudu_assert.h"
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -22,6 +23,10 @@ static_assert(sizeof(sensing_tap::tap_header) <= header_bytes, "tap header too l
 static_assert(sizeof(sensing_tap::tap_record_header) == 32, "record header must be 32 bytes");
 
 static_assert(sizeof(std::atomic<double>) == 8 && std::atomic<double>::is_always_lock_free, "srate_Hz must be 8 bytes");
+static_assert(offsetof(sensing_tap::tap_header, srate_Hz) == 24 && offsetof(sensing_tap::tap_header, write_pos) == 32 &&
+                  offsetof(sensing_tap::tap_header, sfn0_timestamp) == 48 &&
+                  offsetof(sensing_tap::tap_header, sfn0_known) == 56,
+              "tap header layout read by the sensing function");
 
 /// Maps header and ring: anonymous memory of this process when path is empty, else the shared memory file.
 static void* map_ring(const std::string& path, uint64_t ring_size)
@@ -60,11 +65,13 @@ sensing_tap* sensing_tap::create(uint64_t ring_size_MB, const std::string& file)
   }
   auto* h = new (m) tap_header{};
   std::memcpy(h->magic, "OCSTAP01", 8);
-  h->version     = 1;
+  h->version     = 2;
   h->header_size = header_bytes;
   h->ring_size   = ring_size;
   h->srate_Hz.store(0, std::memory_order_relaxed);
   h->write_pos.store(0, std::memory_order_relaxed);
+  h->sfn0_timestamp.store(0, std::memory_order_relaxed);
+  h->sfn0_known.store(0, std::memory_order_relaxed);
   h->records.store(0, std::memory_order_release);
   auto* tap = new sensing_tap(h, static_cast<uint8_t*>(m) + header_bytes, ring_size);
   created.store(tap, std::memory_order_release);

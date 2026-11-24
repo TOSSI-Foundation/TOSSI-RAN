@@ -18,6 +18,8 @@ struct sensing_gnb_info {
   unsigned    gnb_id;
   unsigned    gnb_id_bit_length;
   std::string ran_node_name;
+  /// PLMN of the gNB (MCC and MNC digits); the SenF is in the same PLMN (TS 23.137 4.1).
+  std::string plmn;
   /// Numerology and resource blocks of the cell whose baseband the tap carries.
   unsigned numerology;
   unsigned nof_prbs;

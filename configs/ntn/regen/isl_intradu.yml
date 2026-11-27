@@ -1,0 +1,51 @@
+# One gNB-DU on board satellite 1 serving two cells: cell A through satellite 1's own antenna, cell B through
+# satellite 2, whose payload the DU reaches over the inter-satellite link. A handover from A to B is satellite-to-
+# satellite mobility inside one DU (intra-CU intra-DU, TS 38.401, Section 8.2.1). MODE=isl_intradu of
+# scripts/run_ntn_regen.sh:
+#
+#   ip netns exec sat1 odu -c du_sat1.yml -c du_rfsim_client.yml -c isl_intradu.yml -c satellites.yml
+#
+# Note: TR 38.821, Section 8.3.4 precludes a single logical DU across several satellites. This variant is outside
+# that architecture on purpose; configs/ntn/regen/du_sat2.yml is the standard one, a DU per satellite.
+#
+# Cell B's uplink time synchronization reference point is the DU on satellite 1: its ta-Info follows the ISL round
+# trip (isl_peer_satellite), so the UE pre-compensates service link + ISL, and the emulated channel carries both.
+# Each cell is its own rfsimulator stream with its own delay and path gain, both connected to the UE's server.
+
+cells:
+  - pci: 1
+    sector_id: 1
+    ntn:
+      satellite_idx: 1
+      # End of cell A's service, after which its emulated link is down: a hard switch to cell B.
+      t_service: '2026-11-28T22:55:02'  # stamped by scripts/run_ntn_regen.sh, HO_AT + 1 s after the epoch
+      cell_specific_koffset: 40
+      ntn_ul_sync_validity_dur: 30
+      emulate_doppler: false
+      emulate_path_loss: true
+      use_state_vector: true
+      reference_location:
+        latitude: 90.0
+        longitude: 0.0
+  - pci: 2
+    sector_id: 2
+    # Both cells hear the UE's whole uplink, so they need distinct PRACH root sequences.
+    prach:
+      prach_root_sequence_index: 128
+    ntn:
+      satellite_idx: 2
+      isl_peer_satellite: 1
+      # Carries the ISL ta-Info. The ISL is optical, so there is no feeder-link Doppler to compensate.
+      feeder_link:
+        enable_doppler_compensation: false
+        dl_freq: 2185000000
+        ul_freq: 1995000000
+      # Service link (up to 13.3 ms) plus the ISL round trip (12.9 ms).
+      cell_specific_koffset: 40
+      ntn_ul_sync_validity_dur: 30
+      emulate_doppler: false
+      emulate_path_loss: true
+      use_state_vector: true
+      reference_location:
+        latitude: 90.0
+        longitude: 0.0

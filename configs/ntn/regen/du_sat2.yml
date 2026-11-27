@@ -1,0 +1,39 @@
+# gNB-DU on board satellite 2. OVERLAY on du_sat1.yml and du_rfsim_client.yml, for MODE=isl of
+# scripts/run_ntn_regen.sh:
+#
+#   ip netns exec sat2 odu -c du_sat1.yml -c du_rfsim_client.yml -c du_sat2.yml -c satellites.yml
+#
+# Satellite 2's F1 takes its own feeder link while the gateway sees it, otherwise relays over the ISL to satellite 1
+# and down satellite 1's feeder link (TR 38.821, Section 8.4); ntn_link_delay --isl 1:2 puts the route's delay on veth
+# f1-sat2.
+
+gnb_du_id: 2
+
+f1ap:
+  cu_cp_addr: 10.53.0.1
+  bind_addr: 10.53.0.12
+
+f1u:
+  socket:
+    - bind_addr: 10.53.0.12
+
+ru_sdr:
+  # Client of the UE's rfsimulator server, through the host end of veth rf-sat2.
+  device_args: serveraddr=10.54.2.1,serverport=4043,options=chanmod,realtime
+
+cell_cfg:
+  pci: 2
+  # NCI 0x66C002.
+  sector_id: 2
+  # Every DU hears the UE's whole uplink on the rfsimulator stream, so a neighbour sharing the PRACH root sequence
+  # answers the serving cell's preambles too. Distinct roots, as neighbour cells are planned.
+  prach:
+    prach_root_sequence_index: 128
+  ntn:
+    satellite_idx: 2
+
+log:
+  filename: /tmp/du_ntn_sat2.log
+
+pcap:
+  f1ap_filename: /tmp/du_ntn_sat2_f1ap.pcap

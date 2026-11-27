@@ -1,0 +1,41 @@
+# gNB-CU on the ground, behind the NTN gateway, for the regenerative-payload testbeds. F1 is bound on bridge br-gs
+# (scripts/ntn_netns.sh), which every satellite netns reaches over its netem-delayed f1-satN veth. NG to the local OAI
+# core (~/oai-cn5g, slice sst 1 without SD) stays terrestrial.
+#
+#   ocu -c configs/ntn/regen/cu.yml
+
+cu_cp:
+  amf:
+    addr: 192.168.70.132
+    bind_addr: 192.168.70.129
+    supported_tracking_areas:
+      - tac: 1
+        plmn_list:
+          - plmn: "00101"
+            tai_slice_support_list:
+              - sst: 1
+  inactivity_timer: 7200
+  # NAS registration rides two F1 round trips per exchange, each over the feeder link (TR 38.821, Section 8.4.2).
+  request_pdu_session_timeout: 120
+  rrc:
+    rrc_procedure_guard_time_ms: 12800
+  f1ap:
+    bind_addrs: 10.53.0.1
+
+cu_up:
+  f1u:
+    socket:
+      - bind_addr: 10.53.0.1
+  ngu:
+    socket:
+      - bind_addr: 192.168.70.129
+
+log:
+  filename: /tmp/cu_ntn_regen.log
+  all_level: info
+
+pcap:
+  ngap_enable: true
+  ngap_filename: /tmp/cu_ntn_regen_ngap.pcap
+  f1ap_enable: true
+  f1ap_filename: /tmp/cu_ntn_regen_f1ap.pcap

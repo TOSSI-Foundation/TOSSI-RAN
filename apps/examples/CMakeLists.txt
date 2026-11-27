@@ -5,6 +5,7 @@
 
 add_subdirectory(ofh)
 add_subdirectory(phy)
+add_subdirectory(ntn)
 add_subdirectory(radio)
 if (ENABLE_SCHEDTRACE)
     add_subdirectory(schedlog)

@@ -1,0 +1,56 @@
+# Satellites of the regenerative-payload testbeds (scripts/run_ntn_regen.sh). An OVERLAY
+# shared by every gNB-DU and by apps/examples/ntn/ntn_link_delay, so the DUs' SIB19 and the F1 netem delay come from
+# one ephemeris:
+#
+#   odu -c configs/ntn/regen/du_sat1.yml -c configs/ntn/regen/satellites.yml
+#   ntn_link_delay -c configs/ntn/regen/satellites.yml --isl 1:2
+#
+# Two satellites, 16 deg apart in one 600 km circular polar orbit (the y-z plane, longitude 90 deg). The UE is at the
+# North Pole. scripts/run_ntn_regen.sh rewrites both ephemerides for each run from PASS_START, where satellite 1 is on
+# its rising pass at the epoch; satellite 2 trails it by 16 deg. The ISL between them is 1936 km, 6459 us one way.
+#   PASS_START=horizon (default): satellite 1 rises at T+0, zenith T+385 s, sets T+770 s; satellite 2 rises T+257 s;
+#                                 their elevations cross at T+513 s.
+#   PASS_START=zenith:            satellite 1 overhead at T+0, sets T+385 s; elevations cross at T+128 s.
+#
+# Both satellites use one gateway, under the ground track 1110 km (10 deg) from the UE on the side they rise from, and
+# an ISL links them. Each F1 takes its own satellite's feeder link while the gateway sees that satellite above 10 deg,
+# otherwise it relays over the ISL to the other one (TR 38.821, Section 8.4), otherwise F1 is down
+# (apps/examples/ntn/ntn_link_delay). From PASS_START=horizon:
+#   T+0    satellite 1 on its own feeder; satellite 2's F1 relayed over the ISL through satellite 1
+#   T+227  satellite 2 on its own feeder
+#   T+479  satellite 1 loses the gateway: its F1, and the UE on it, relay over the ISL through satellite 2
+#   T+736  neither satellite above 10 deg at the gateway: F1 down
+#
+# Regenerative cells carry no feeder_link_info, so SIB19 omits ta-Info (Common TA 0) and the emulated service link
+# is the only radio delay. gateway_location is still set: the delay tool needs it for the feeder links.
+
+ntn:
+  satellites:
+    - satellite_idx: 1
+      epoch_timestamp: '2026-11-27T19:08:22'  # refreshed by the run scripts before every run
+      propagator_type: keplerian
+      gateway_location:
+        latitude: 80.0
+        longitude: -90.0
+        altitude: 0
+      ephemeris_info_ecef:
+        pos_x: 0.0
+        pos_y: -2826323.2
+        pos_z: 6356752.3
+        vel_x: 0.00
+        vel_y: 6916.63
+        vel_z: 3075.25
+    - satellite_idx: 2
+      epoch_timestamp: '2026-11-27T19:08:22'  # refreshed by the run scripts before every run
+      propagator_type: keplerian
+      gateway_location:
+        latitude: 80.0
+        longitude: -90.0
+        altitude: 0
+      ephemeris_info_ecef:
+        pos_x: 0.0
+        pos_y: -4468994.6
+        pos_z: 5331462.2
+        vel_x: 0.00
+        vel_y: 5801.03
+        vel_z: 4862.60

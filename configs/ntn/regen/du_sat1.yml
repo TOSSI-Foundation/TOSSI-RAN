@@ -1,0 +1,159 @@
+# Partial-regenerative payload, gNB-DU on board satellite 1 (TR 38.821, Section 5.2.2). Runs in network namespace
+# sat1 (scripts/ntn_netns.sh) and reaches the gNB-CU on the ground over F1 on veth f1-sat1, whose netem delay follows
+# the feeder link (scripts/ntn_f1_netem.sh):
+#
+#   ip netns exec sat1 odu -c configs/ntn/regen/du_sat1.yml -c configs/ntn/regen/satellites.yml
+#
+# The cell is configs/ntn/leo_rfsim_gnb.yml's: n256, 10 MHz, 15 kHz SCS, NTN-tuned HARQ, RLC and SRB timers.
+
+gnb_du_id: 1
+
+f1ap:
+  cu_cp_addr: 10.53.0.1
+  bind_addr: 10.53.0.11
+
+f1u:
+  socket:
+    - bind_addr: 10.53.0.11
+
+ru_sdr:
+  device_driver: rfsimulator
+  # Server: the UE connects to 10.54.1.2, the netns end of veth rf-sat1. configs/ntn/regen/du_rfsim_client.yml
+  # turns it into a client of a UE-side server for the two-DU runs.
+  device_args: serveraddr=server,serverport=4043,options=chanmod,realtime
+  srate: 15.36
+  tx_gain: 0
+  rx_gain: 0
+  amplitude_control:
+    tx_gain_backoff: 12
+
+cell_cfg:
+  dl_arfcn: 437000
+  band: 256
+  channel_bandwidth_MHz: 10
+  common_scs: 15
+  plmn: "00101"
+  tac: 1
+  pci: 1
+  # NCI 0x66C001 (gnb_id 411, 22 bits). Each satellite's DU needs its own, see configs/ntn/regen/cu_isl_mobility.yml.
+  sector_id: 1
+  nof_antennas_dl: 1
+  nof_antennas_ul: 1
+  # The local OAI core's slice, matching configs/ntn/regen/cu.yml and the UE configuration.
+  slicing:
+    - sst: 1
+
+  sib:
+    t300: 2000
+    t301: 2000
+    t311: 3000
+    t319: 2000
+    t304: 10000
+    si_window_length: 40
+    si_sched_info:
+      - si_period: 16
+        sib_mapping: 2
+      - si_period: 16
+        sib_mapping: 19
+        si_window_position: 2         # required: the OAI UE derives the SIB19 epoch from it
+    sib2:
+      q_hyst: 3
+      thresh_serving_low_p: 0
+      cell_reselection_priority: 6
+      q_rx_lev_min: -140
+      s_intra_search_p: 62
+      t_reselection_nr: 1
+
+  pucch:
+    sr_period_ms: 80
+    max_consecutive_kos: 100000
+    resource_set_size: 7
+    nof_cell_res_set_configs: 1
+    f1_nof_cyclic_shifts: 1
+    f1_enable_occ: true
+    nof_cell_sr_res: 7
+    nof_cell_csi_res: 0
+
+  # The OAI nrUE of the tossi rfsim_ocudu branch reports CQI 0 for every CSI-RS, which stops all downlink
+  # scheduling. Without CSI-RS the scheduler keeps its initial CQI.
+  csi:
+    csi_rs_enabled: false
+
+  mac_cell_group:
+    sr_cfg:
+      sr_prohibit_timer: 128
+      sr_trans_max: 64
+
+  pdsch:
+    harq_retx_timeout: 500
+    nof_harqs: 16
+    max_nof_harq_retxs: 0
+    harq_feedback_disabled: true
+
+  pusch:
+    dmrs_additional_position: 2
+    harq_retx_timeout: 500
+    max_nof_harq_retxs: 0
+    harq_mode_b: true
+
+  prach:
+    prach_config_index: 44
+    max_msg3_harq_retx: 0
+
+  ta:
+    ta_cmd_offset_threshold: 1
+    ta_measurement_slot_period: 40
+    ta_measurement_slot_prohibit_period: 250
+    ta_target: 0
+
+  ntn:
+    # Ephemeris, epoch and gateway come from configs/ntn/regen/satellites.yml.
+    satellite_idx: 1
+    # Service link only: 4.0 ms at zenith, 13.3 ms at the horizon.
+    cell_specific_koffset: 40
+    ntn_ul_sync_validity_dur: 30
+    emulate_doppler: false
+    use_state_vector: true            # the OAI UE only decodes positionVelocity-r17
+    reference_location:
+      latitude: 90.0
+      longitude: 0.0
+
+srbs:
+  - srb_id: 1
+    mac:
+      triggered_ul_grant:
+        delay: 16
+    rlc:
+      tx:
+        sn: 12
+        t-poll-retransmit: 1000
+        max-retx-threshold: 32
+        poll-pdu: -1
+        poll-byte: -1
+      rx:
+        sn: 12
+        t-reassembly: 200
+        t-status-prohibit: 10
+  - srb_id: 2
+    rlc:
+      tx:
+        sn: 12
+        t-poll-retransmit: 1000
+        max-retx-threshold: 32
+        poll-pdu: -1
+        poll-byte: -1
+      rx:
+        sn: 12
+        t-reassembly: 200
+        t-status-prohibit: 10
+
+log:
+  filename: /tmp/du_ntn_sat1.log
+  all_level: info
+  ntn_level: info
+  broadcast_enabled: false
+  hex_max_size: 256
+
+pcap:
+  f1ap_enable: true
+  f1ap_filename: /tmp/du_ntn_sat1_f1ap.pcap

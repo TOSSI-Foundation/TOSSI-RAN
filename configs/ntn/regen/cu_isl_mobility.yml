@@ -1,0 +1,32 @@
+# Satellite-to-satellite mobility between the gNB-DUs on satellites 1 and 2, both served by this gNB-CU: an intra-CU
+# inter-DU handover (TS 38.401, Section 8.2.1.1). OVERLAY on cu.yml, for MODE=isl of scripts/run_ntn_regen.sh:
+#
+#   ocu -c configs/ntn/regen/cu.yml -c configs/ntn/regen/cu_isl_mobility.yml
+#
+# The UE measures and reports A3 on the neighbour satellite (each DU scales its emulated service link by the
+# free-space path gain), but the handover itself is scheduled from the geometry: scripts/run_ntn_regen.sh sends the
+# "ho" console command at HO_AT, by default T+300 s, when satellite 2's path gain is 10 dB above satellite 1's
+# (configs/ntn/regen/satellites.yml). The OAI nrUE sums co-channel cells on one rfsimulator stream and reports the
+# same RSRP for both, so an A3-triggered handover would fire at the wrong time.
+
+cu_cp:
+  mobility:
+    trigger_handover_from_measurements: false
+    cells:
+      - nr_cell_id: 0x66C001            # satellite 1, du_sat1.yml
+        ncells:
+          - nr_cell_id: 0x66C002
+            report_configs: [2]
+      - nr_cell_id: 0x66C002            # satellite 2, du_sat2.yml
+        ncells:
+          - nr_cell_id: 0x66C001
+            report_configs: [2]
+    report_configs:
+      - report_cfg_id: 2
+        report_type: event_triggered
+        event_triggered_report_type: a3
+        meas_trigger_quantity: rsrp
+        meas_trigger_quantity_offset_db: 3
+        hysteresis_db: 1
+        time_to_trigger_ms: 640
+        report_interval_ms: 1024

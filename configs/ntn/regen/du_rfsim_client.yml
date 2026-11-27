@@ -1,0 +1,13 @@
+# Turns du_sat1.yml's rfsimulator server into a client of the UE's server, for the runs where one UE hears several
+# satellites (MODE=isl of scripts/run_ntn_regen.sh). The samples of every DU then sum on the UE's one stream, and
+# each DU keeps its own emulated service link. Satellite 1 reaches the host through veth rf-sat1; du_sat2.yml
+# overrides the address for satellite 2.
+
+ru_sdr:
+  device_args: serveraddr=10.54.1.1,serverport=4043,options=chanmod,realtime
+
+cell_cfg:
+  ntn:
+    # Free-space path gain of the service link, so the two satellites' RSRP at the UE crosses as one sets and the
+    # other rises, which is what fires A3 (configs/ntn/regen/cu_isl_mobility.yml).
+    emulate_path_loss: true

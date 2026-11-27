@@ -9,18 +9,18 @@ GNB=${GNB:-$HERE/build_ntn/apps/gnb/gnb}
 BASE=${BASE:-$HERE/configs/ntn/leo_rfsim_gnb.yml}
 CFG=${CFG:-$HERE/configs/ntn/leo_satswitch.yml}
 UE_CONF=ue.ntn.leo.rfsim.conf
-# The OAI UE tree: the sibling of this repo that actually carries the config this script needs, so a stale
-# clone under another name is skipped rather than picked. Set OAI to choose one yourself.
+# The OAI UE tree: the first sibling of this repo, then ~/OAI_RAN, with a built nr-uesoftmodem. Set OAI to choose
+# one yourself.
 OAI=${OAI:-}
 if [[ -z $OAI ]]; then
-    for d in OAI-RAN-rfsim OAI_RAN OAI-RAN openairinterface5g; do
-        cand=$(dirname "$HERE")/$d
-        [[ -f $cand/targets/PROJECTS/GENERIC-NR-5GC/CONF/$UE_CONF ]] && OAI=$cand && break
+    for cand in "$(dirname "$HERE")"/{OAI-RAN-rfsim,OAI_RAN,OAI-RAN,openairinterface5g} "$HOME/OAI_RAN"; do
+        [[ -x $cand/cmake_targets/ran_build/build/nr-uesoftmodem ]] && OAI=$cand && break
     done
 fi
-OAI=${OAI:-$(dirname "$HERE")/OAI-RAN-rfsim}
+OAI=${OAI:-$HOME/OAI_RAN}
 UE=${UE:-$OAI/cmake_targets/ran_build/build/nr-uesoftmodem}
-UECFG=${UECFG:-$OAI/targets/PROJECTS/GENERIC-NR-5GC/CONF/ue.ntn.leo.rfsim.conf}
+# The repo carries the UE configuration, so any OAI build (tossi rfsim_ocudu branch) works.
+UECFG=${UECFG:-$HERE/configs/ntn/leo/$UE_CONF}
 
 EPOCH_LEAD=${EPOCH_LEAD:-12}
 # Seconds after the epoch at which satellite 1 stops serving and satellite 2 takes over. 252 s is the crossover,

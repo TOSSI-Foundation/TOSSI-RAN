@@ -9,6 +9,8 @@ switches / handovers / UE state changes with pop-up notifications.
     ./scripts/leo_tracker.py /tmp/gnb_leo_sattrain.log         # one gNB, a satellite train
     ./scripts/leo_tracker.py /tmp/gnb_leo_sat1.log /tmp/gnb_leo_sat2.log --ue /tmp/ue_leo_ho.log
     ./scripts/leo_tracker.py /tmp/gnb_leo_nrppa.log --ue /tmp/ue_leo_nrppa.log   # positioning run
+    ./scripts/leo_tracker.py /tmp/du_ntn_sat1.log /tmp/du_ntn_sat2.log /tmp/cu_ntn_regen.log --ue /tmp/ue_ntn_regen.log
+                                                               # regenerative / ISL runs (scripts/run_ntn_regen.sh)
     ./scripts/leo_tracker.py [gnb logs...] [--ue PATH] [--lmf CONTAINER|'COMMAND'|none] [--truth LAT,LON] [--port 8500] [--host 0.0.0.0]
 
 Positioning (configs/ntn/leo_nrppa.yml runs): gNB Rx-Tx and UL-RTOA from the NRPPa MeasurementResponse the gNB
@@ -31,7 +33,10 @@ SWITCH = ["/tmp/gnb_leo_satswitch.log"]
 TRAIN = ["/tmp/gnb_leo_sattrain.log"]
 SOLO = ["/tmp/gnb_leo.log"]
 NRPPA = ["/tmp/gnb_leo_nrppa.log"]     # configs/ntn/leo_nrppa.yml, the positioning runs
-UE_CANDIDATES = ["/tmp/ue_leo_nrppa.log", "/tmp/ue_leo_sattrain.log", "/tmp/ue_leo_satswitch.log", "/tmp/ue_leo_ho.log", "/tmp/ue_leo.log"]
+# scripts/run_ntn_regen.sh: a gNB-DU per satellite in its own netns, the gNB-CU on the ground, F1 over netem.
+REGEN = ["/tmp/du_ntn_sat1.log", "/tmp/du_ntn_sat2.log", "/tmp/cu_ntn_regen.log"]
+NETEM_LOG = "/tmp/ntn_f1_netem.log"   # scripts/ntn_f1_netem.sh: the F1 one-way delay applied per satellite
+UE_CANDIDATES = ["/tmp/ue_ntn_regen.log", "/tmp/ue_leo_nrppa.log", "/tmp/ue_leo_sattrain.log", "/tmp/ue_leo_satswitch.log", "/tmp/ue_leo_ho.log", "/tmp/ue_leo.log"]
 LOGS, UE_LOG = [], None
 PORT = 8500
 # Binds every interface so the page can be opened from another machine. Read-only and takes no input, but
@@ -217,6 +222,17 @@ def k_to_ns(i, v):
 
 SAMPLE = re.compile(r"^(\S+) .*Emulated NTN channel updated.*?rx_delay=([\d.]+)us drift=([-0-9.]+)(?:.*? sat=(\d+))?")
 TARGET = re.compile(r"^(\S+) .*Sat-switch target geometry.*?rx_delay=([\d.]+)us drift=([-0-9.]+).*? sat=(\d+)")
+# Path gain and the delay beyond the service link (feeder link or ISL, the broadcast Common TA), on the same line.
+SAMPLE_GAIN = re.compile(r" gain=([-0-9.]+)dB")
+SAMPLE_CTA = re.compile(r" common_ta=([-0-9.]+)us")
+# Uplink decode quality at a DU: one PUSCH line per decoded PUSCH, its CRC and post-equalisation SINR.
+PUSCH_LINE = re.compile(r"PUSCH: rnti=\S+ .*?crc=(OK|KO)\b.*? sinr=([-+]?(?:[\d.]+|inf))dB")
+# ping -D: "[unix time] 64 bytes from ...: icmp_seq=N ttl=T time=X ms", the UE's end-to-end round trip.
+PING_LINE = re.compile(r"^\[(\d+\.\d+)\] .*icmp_seq=(\d+) .*time=([\d.]+) ms")
+PING_LOGS = ["/tmp/ntn_regen_ping.log", "/tmp/ue_leo_ho_ping.log"]
+NETEM_LINE = re.compile(r"^(\S+) sat(\d+) F1 one-way (\d+) us \(feeder ([\d.]+), isl ([\d.]+), gw-cu (\d+)(?:, via (\d+))?\)")
+NETEM_DOWN = re.compile(r"^(\S+) sat(\d+) F1 down")
+NETEM_REROUTE = re.compile(r"^(\S+) sat(\d+) F1 rerouted: via sat(\d+) \(was (\S+)\)")
 GNB_LINE = re.compile(r"^(\d{4}-\d\d-\d\dT[0-9:.]+) \[([A-Za-z0-9_-]+)\s*\] \[([IWED])\] (?:\[\s*[0-9.]+\] )?(.*)$")
 ANSI = re.compile(r"\x1b\[([0-9;]*)m")
 
@@ -249,6 +265,18 @@ GNB_EVENTS = [
      lambda m: ("Path switch failed", "")),
     ("ho", "err", re.compile(r"Did not receive RRC Reconfiguration Complete after HO"),
      lambda m: ("Handover failed", "UE never reached the target (t304)")),
+    ("f1", "ok", re.compile(r"F1 Setup: Procedure completed successfully"),
+     lambda m: ("F1 set up", "DU reached the ground CU over the emulated feeder link / ISL")),
+    ("ho", "info", re.compile(r"Trigger intra-CU \(inter-DU\) handover from source_du=(\d+) to target_du=(\d+)"),
+     lambda m: ("Satellite-to-satellite handover started", f"intra-CU inter-DU, du {m[1]} -> du {m[2]}")),
+    ("ho", "info", re.compile(r"Trigger intra-CU \(intra-DU\) handover on du=(\d+)"),
+     lambda m: ("Satellite-to-satellite handover started", f"intra-CU intra-DU, du {m[1]}")),
+    ("ho", "ok", re.compile(r'"Intra CU Handover Target Routine" finished successfully'),
+     lambda m: ("Handover complete", "UE reached the target satellite's cell")),
+    ("ho", "err", re.compile(r'"Intra CU Handover Target Routine" failed'),
+     lambda m: ("Handover failed", "no RRC reconfiguration complete from the target")),
+    ("link", "warn", re.compile(r"cell=(\S+) past t-Service: emulated link down"),
+     lambda m: ("Cell stopped serving (t-Service)", f"cell {m[1]}: emulated link down, hard switch")),
     ("ue", "ok", re.compile(r"DCCH UL rrcSetupComplete"), lambda m: ("UE connected", "RRC setup complete")),
     ("ue", "ok", re.compile(r"Tx PDU .*InitialContextSetupResponse"), lambda m: ("UE registered", "initial context set up")),
     ("ue", "ok", re.compile(r"PDUSessionResourceSetupResponse|PDU Session Resource Setup.*finished successfully"),
@@ -265,7 +293,11 @@ RRC_RECONF_DONE = re.compile(r"DCCH UL rrcReconfigurationComplete")
 # Errors that are noise, not failures: a core whose PathSwitchRequestAcknowledge carries an ack transfer the gNB
 # cannot decode logs one of these per nested structure, while the handover itself completes and the gNB keeps the
 # uplink tunnel it already had. The NGAP warning that explains it stays in the gNB log.
-GNB_ERROR_SKIP = re.compile(r"Decoding failure|Buffer size limit \d+ was reached")
+GNB_ERROR_SKIP = re.compile(r"Decoding failure|Buffer size limit \d+ was reached|Couldn't register stdin handler|"
+                            r"fd=0: Failed to register file descriptor")
+# A gNB-DU taking or dropping a UE: which satellite's DU the UE is on in the regenerative runs.
+DU_UE_ADD = re.compile(r'proc="UE Create": Procedure finished successfully')
+DU_UE_DEL = re.compile(r'proc="(?:MAC UE Removal|UE Delete|UE Removal)".*finished successfully')
 GNB_EVENT_COMPS = {"NGAP", "RRC", "XNAP", "NTN", "CU-CP", "CU-CP-F1", "CU-CP-E1", "DU-F1", "CU-UP", "GNB", "RF",
                    "APP", "DU", "DU-MNG", "NRPPA"}
 
@@ -281,6 +313,9 @@ UE_EVENTS = [
     ("ue", "warn", re.compile(r"RRC moved into IDLE"), lambda m: ("UE went idle", "")),
     ("ue", "warn", re.compile(r"Received RRC Release"), lambda m: ("UE released by the gNB", "")),
     ("ue", "err", re.compile(r"Registration Reject cause: (\S+)"), lambda m: ("UE registration rejected", m[1])),
+    ("ho", "info", re.compile(r"Processing reconfigurationWithSync"),
+     lambda m: ("UE got the handover command", "reconfigurationWithSync")),
+    ("ho", "warn", re.compile(r"Contention resolution failed"), lambda m: ("UE RA on the target failed", "contention resolution")),
     ("ho", "info", re.compile(r"Starting re-sync detection for target Nid_cell (\d+)"),
      lambda m: ("UE re-syncing to handover target", f"PCI {m[1]}")),
     ("ue", "err", re.compile(r"Assertion .* failed|Exiting OAI softmodem"), lambda m: ("UE crashed", "")),
@@ -305,7 +340,9 @@ def geometry(rx_delay_us, drift):
 def label_for(path):
     """Short name for a log, so the page says "SAT1" rather than a full path."""
     stem = os.path.basename(path).rsplit(".", 1)[0]
-    for prefix in ("gnb_leo_", "gnb_", "leo_", "ue_leo_", "ue_"):
+    if stem.startswith("cu_"):
+        return "CU"
+    for prefix in ("gnb_leo_", "gnb_", "leo_", "ue_leo_", "du_ntn_", "ue_"):
         if stem.startswith(prefix):
             stem = stem[len(prefix):]
     return (stem or "leo").upper()
@@ -377,6 +414,72 @@ class Follower:
         return lines, restarted, True
 
 
+class NetemLog:
+    """scripts/ntn_f1_netem.sh output: each satellite DU's F1 route and one-way delay (feeder link plus ISL hop), and
+    the reroutes and outages as the gateway's view of each satellite changes."""
+
+    def __init__(self, path):
+        self.path, self.follow = path, Follower(path)
+        self.reset()
+
+    def reset(self):
+        self.tracks = collections.OrderedDict()   # sat index -> deque of (ts, f1 us, feeder, isl, gw-cu, via)
+        self.down = {}                             # sat index -> True while its F1 has no path
+        self.events = []
+
+    def poll(self):
+        lines, restarted, _ = self.follow.poll()
+        if restarted:
+            self.reset()
+        for off, line in lines:
+            m = NETEM_LINE.match(line)
+            ts = parse_ts(m[1]) if m else None
+            if ts:
+                sat = int(m[2])
+                self.tracks.setdefault(sat, collections.deque(maxlen=TRACK_KEEP)).append(
+                    (ts, int(m[3]), float(m[4]), float(m[5]), int(m[6]), int(m[7] or sat)))
+                if self.down.pop(sat, False):
+                    self._event(off, ts, "f1", "ok", f"SAT{sat} F1 back up", f"via SAT{m[7] or sat}")
+                continue
+            m = NETEM_REROUTE.match(line)
+            if m and parse_ts(m[1]):
+                sat, via = int(m[2]), int(m[3])
+                how = "own feeder link" if via == sat else f"ISL to SAT{via}, then its feeder link"
+                self._event(off, parse_ts(m[1]), "f1", "warn" if via != sat else "ok",
+                            f"SAT{sat} F1 rerouted", f"{how} (was {m[4].upper()})")
+                continue
+            m = NETEM_DOWN.match(line)
+            if m and parse_ts(m[1]):
+                self.down[int(m[2])] = True
+                self._event(off, parse_ts(m[1]), "f1", "err", f"SAT{m[2]} F1 down",
+                            "no gateway in view, no ISL neighbour with one")
+
+    def _event(self, off, ts, kind, sev, title, detail):
+        if collapse(self.events, title, detail, ts):
+            return
+        self.events.append({"id": f"netem:{self.follow.ino}:{off}", "off": off, "ts": ts, "kind": kind, "sev": sev,
+                            "title": title, "detail": detail, "src": "F1", "n": 1})
+        del self.events[:-EVENTS_KEEP]
+
+
+class PingLog:
+    """The run scripts' continuous ping from the UE: end-to-end round trip, and the gaps an outage leaves."""
+
+    def __init__(self, path):
+        self.path, self.follow = path, Follower(path)
+        self.pts = collections.deque(maxlen=TRACK_KEEP * 5)   # (ts, seq, rtt ms)
+
+    def poll(self):
+        lines, restarted, _ = self.follow.poll()
+        if restarted:
+            self.pts.clear()
+        for _, line in lines:
+            m = PING_LINE.match(line)
+            if m:
+                ts = datetime.fromtimestamp(float(m[1]), timezone.utc).replace(tzinfo=None)
+                self.pts.append((ts, int(m[2]), float(m[3])))
+
+
 class GnbLog:
     """One gNB log: satellite tracks, events and the pending switch."""
 
@@ -393,6 +496,8 @@ class GnbLog:
         self.meas = collections.deque(maxlen=POS_KEEP)   # NRPPa responses: {"ts", "rtoa", "rxtx"} in ns
         self.srs_live, self.srs_silent, self.ta_cmds, self.ta_net = 0, 0, 0, 0
         self.mr, self.mr_kind = None, None                # MeasurementResponse being read from its JSON dump
+        self.ues = None                                   # UEs this gNB-DU holds; None until it logs one
+        self.pusch = collections.OrderedDict()            # second -> [crc OK, crc KO, SINR sum, SINR count]
 
     def poll(self):
         lines, restarted, self.exists = self.follow.poll()
@@ -402,7 +507,7 @@ class GnbLog:
         for off, line in lines:
             self._line(off, line)
 
-    def _sample(self, m, serving):
+    def _sample(self, m, serving, line=""):
         ts = parse_ts(m.group(1))
         if ts is None:
             return
@@ -414,18 +519,23 @@ class GnbLog:
             if serving and self.tracks[idx] and not self.tracks[idx][-1]["serving"]:
                 self.tracks[idx][-1]["serving"] = True
             return
-        pt = geometry(float(m.group(2)), float(m.group(3)))
-        pt.update(clock=m.group(1)[11:19], ts=ts, serving=serving)
+        # The geometry is the service link's alone: take off the feeder link or ISL folded into the delay.
+        cta = SAMPLE_CTA.search(line)
+        common_ta = float(cta[1]) if cta else 0.0
+        pt = geometry(float(m.group(2)) - common_ta, float(m.group(3)))
+        gain = SAMPLE_GAIN.search(line)
+        pt.update(clock=m.group(1)[11:19], ts=ts, serving=serving, gain=float(gain[1]) if gain else None,
+                  cta_ms=round(common_ta / 1000, 2))
         self.tracks.setdefault(idx, collections.deque(maxlen=TRACK_KEEP)).append(pt)
         self.last_keep[idx] = ts
 
     def _line(self, off, line):
         m = SAMPLE.match(line)
         if m:
-            return self._sample(m, True)
+            return self._sample(m, True, line)
         m = TARGET.match(line)
         if m:
-            return self._sample(m, False)
+            return self._sample(m, False, line)
         g = GNB_LINE.match(line)
         if not g:
             return self._mr_line(line)
@@ -434,6 +544,22 @@ class GnbLog:
         if ts is None:
             return
         self.last_ts = max(self.last_ts or ts, ts)
+        m = PUSCH_LINE.search(msg)
+        if m:
+            sec = ts.replace(microsecond=0)
+            st = self.pusch.setdefault(sec, [0, 0, 0.0, 0])
+            st[0 if m[1] == "OK" else 1] += 1
+            if "inf" not in m[2]:
+                st[2] += float(m[2])
+                st[3] += 1
+            while len(self.pusch) > TRACK_KEEP:
+                self.pusch.popitem(last=False)
+            self._close_mr()
+            return
+        if DU_UE_ADD.search(msg):
+            self.ues = (self.ues or 0) + 1
+        elif DU_UE_DEL.search(msg):
+            self.ues = max(0, (self.ues or 0) - 1)
         self._close_mr()
         if MR_START.search(msg):
             self.mr = {"ts": ts, "rtoa": None, "rxtx": None}
@@ -500,7 +626,7 @@ class GnbLog:
         if collapse(self.events, title, detail, ts):
             return
         self.events.append({"id": f"{self.pos}:{self.follow.ino}:{off}", "off": off, "ts": ts, "kind": kind,
-                            "sev": sev, "title": title, "detail": detail, "src": "gNB", "n": 1})
+                            "sev": sev, "title": title, "detail": detail, "src": label_for(self.path), "n": 1})
         del self.events[:-EVENTS_KEEP]
 
 
@@ -590,6 +716,8 @@ def build_data():
 
 
 def _build_data():
+    NETEM.poll()
+    PING.poll()
     for g in GNBS:
         g.poll()
     if UE:
@@ -605,7 +733,7 @@ def _build_data():
     if not starts:
         return {"error": "no NTN channel updates in any gNB log yet - is a gNB running?",
                 "logs": [g.path for g in GNBS], "ue": ue_view(), "events": events_view(None, None),
-                "pos": pos_view(None)}
+                "pos": pos_view(None), "f1": [], "mode": mode_view(), "lmf": LMF is not None, "pusch": [], "ping": []}
     t0 = min(starts)
     rel = lambda ts: round((ts - t0).total_seconds(), 1)
 
@@ -618,8 +746,12 @@ def _build_data():
             last = trk[-1]
             role = ("released" if (newest - last["ts"]).total_seconds() > 2
                     else "serving" if last["serving"] else "target")
+            # With a DU per satellite every log calls its own satellite serving: the UE is on the DU that holds it.
+            if role == "serving" and any(x.ues is not None for x in GNBS) and not g.ues:
+                role = "in view"
             step = max(1, len(trk) // TRACK_OUT)
-            pts = [{k: p[k] for k in ("th", "el")} | {"t": rel(p["ts"]), "s": p["serving"]}
+            pts = [{k: p[k] for k in ("th", "el", "ms", "dop", "drift")} |
+                   {"t": rel(p["ts"]), "s": p["serving"], "g": p.get("gain"), "c": p.get("cta_ms")}
                    for p in list(trk)[::step]]
             now_pt = {k: v for k, v in last.items() if k != "ts"}
             sats.append({"label": f"{label_for(g.path)} SAT{idx}" if multi else label_for(g.path),
@@ -640,7 +772,56 @@ def _build_data():
              f"Is the gNB writing its log?") if age is not None and age > 10 else None
     return {"now": now.strftime("%H:%M:%S"), "t_now": rel(now), "sats": sats, "pending": pending,
             "switch_el": switch_el, "logs": [g.path for g in GNBS], "ue": ue_view(),
-            "events": events_view(t0, now), "stale": stale, "pos": pos_view(rel)}
+            "events": events_view(t0, now), "stale": stale, "pos": pos_view(rel), "f1": f1_view(rel),
+            "mode": mode_view(), "lmf": LMF is not None, "pusch": pusch_view(rel), "ping": ping_view(rel)}
+
+
+def pusch_view(rel):
+    """Per DU, per second: PUSCH CRC OK and KO counts and the mean SINR of the decodable ones."""
+    out = []
+    for g in GNBS:
+        if not g.pusch:
+            continue
+        items = list(g.pusch.items())[-TRACK_OUT:]
+        out.append({"label": label_for(g.path), "color": g.pos,
+                    "pts": [{"t": rel(sec), "ok": st[0], "ko": st[1],
+                             "sinr": round(st[2] / st[3], 1) if st[3] else None} for sec, st in items]})
+    return out
+
+
+def ping_view(rel):
+    """The UE's ping round trips, thinned, and the sequence gaps that mark an outage."""
+    pts = list(PING.pts)
+    if not pts:
+        return []
+    step = max(1, len(pts) // TRACK_OUT)
+    gaps = [{"t": rel(b[0]), "lost": b[1] - a[1] - 1} for a, b in zip(pts, pts[1:]) if b[1] - a[1] > 1]
+    return [{"pts": [{"t": rel(p[0]), "v": p[2]} for p in pts[::step]], "gaps": gaps, "path": PING.path}]
+
+
+def f1_view(rel):
+    """F1 one-way delay per satellite DU over time, as netem applies it."""
+    out = []
+    for sat, trk in NETEM.tracks.items():
+        if not trk:
+            continue
+        step = max(1, len(trk) // TRACK_OUT)
+        _, f1, feeder, isl, gw_cu, via = trk[-1]
+        out.append({"sat": sat, "now": {"f1": f1, "feeder": feeder, "isl": isl, "gwcu": gw_cu, "via": via,
+                                        "down": NETEM.down.get(sat, False)},
+                    "track": [{"t": rel(p[0]), "v": p[1]} for p in list(trk)[::step]]})
+    return out
+
+
+def mode_view():
+    """Which testbed the logs describe, from what they contain."""
+    if not NETEM.tracks:
+        return None
+    if sum(1 for g in GNBS if g.tracks) > 1:
+        return "Regenerative payload · ISL, a gNB-DU per satellite (intra-CU inter-DU)"
+    if any(t and t[-1].get("cta_ms") for g in GNBS for t in g.tracks.values()):
+        return "Regenerative payload · ISL inside one gNB-DU (intra-DU, non-standard)"
+    return "Regenerative payload · gNB-DU on board, gNB-CU on the ground"
 
 
 def pos_view(rel):
@@ -699,7 +880,10 @@ def ue_view():
 
 
 def events_view(t0, now):
-    evs = [e for g in GNBS for e in g.events] + (UE.events if UE else [])
+    evs = [e for g in GNBS for e in g.events] + (UE.events if UE else []) + NETEM.events
+    if LMF is None:
+        # --lmf none: no positioning on the page at all, its events included.
+        evs = [e for e in evs if e["kind"] != "pos"]
     evs.sort(key=lambda e: e["ts"])
     out = []
     for e in evs[-EVENTS_KEEP:]:
@@ -775,6 +959,10 @@ svg{display:block;width:100%;height:auto}
 .scroll{overflow-x:auto}.scroll svg{min-width:760px}
 .grid{display:grid;gap:14px}
 .g31{grid-template-columns:minmax(260px,1fr) minmax(0,2.2fr)}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule)}
+.g2>div{background:var(--card);padding:6px 8px}
+.g2 h3{margin:2px 4px 0;font:600 11px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+@media(max-width:900px){.g2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:900px){.g31{grid-template-columns:minmax(0,1fr)}}
 .next{padding:16px 16px 18px;display:flex;flex-direction:column;gap:8px}
 .next .big{font-size:40px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.05}
@@ -812,6 +1000,7 @@ svg{display:block;width:100%;height:auto}
 .empty{padding:14px;color:var(--mute);font:12px ui-monospace,monospace}
 .path{font:11px ui-monospace,monospace;color:var(--mute);text-transform:none;letter-spacing:0}
 .err{background:var(--card);border:1px solid var(--rule);padding:14px;color:var(--err);font:13px ui-monospace,monospace}
+.mode{background:var(--card);border:1px solid var(--rule);padding:10px 14px;color:var(--ink2);font-size:13px}
 #toasts{position:fixed;top:14px;right:14px;display:flex;flex-direction:column;gap:8px;z-index:9;width:min(380px,92vw)}
 .toast{background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--info);padding:10px 12px;
  box-shadow:0 6px 24px rgba(0,0,0,.14);animation:in .25s ease-out}
@@ -835,6 +1024,7 @@ button{font:11px ui-monospace,monospace;background:transparent;color:var(--ink2)
  </div>
 </header>
 <div id="err" class="err" hidden></div>
+<div id="mode" class="mode" hidden></div>
 
 <div class="card">
  <h2>Sky &middot; side view along the orbit, to scale<span class="r path" id="skykey"></span></h2>
@@ -859,10 +1049,26 @@ button{font:11px ui-monospace,monospace;background:transparent;color:var(--ink2)
   <div class="sats" id="sats"></div><div class="gone" id="gone" hidden></div></div>
 </div>
 
+<div class="card" id="f1card" hidden><h2>F1 transport &middot; gNB-DU on board to gNB-CU on the ground<span class="r path">one way, as netem applies it: feeder link + ISL hop</span></h2>
+ <div class="sats" id="f1now"></div>
+ <div class="scroll"><svg id="f1chart" viewBox="0 0 1300 200" role="img" aria-label="F1 one-way delay per satellite over time"></svg></div></div>
+
 <div class="card"><h2>Elevation over time<span class="r path">thick = serving &middot; dashed line = switch threshold</span></h2>
  <div class="scroll"><svg id="chart" viewBox="0 0 1300 250" role="img" aria-label="Elevation of each satellite over time"></svg></div></div>
 
-<div class="card"><h2>UE positioning &middot; NRPPa, LPP, DL-PRS<span class="r path" id="possum"></span></h2>
+<div class="card"><h2>NTN link debug<span class="r path">last 25 min &middot; one colour per satellite / DU</span></h2>
+ <div class="grid g2">
+  <div><h3>Service-link round trip &middot; ms</h3><svg id="dbg_rtt" viewBox="0 0 640 170"></svg></div>
+  <div><h3>Downlink Doppler at the UE &middot; kHz</h3><svg id="dbg_dop" viewBox="0 0 640 170"></svg></div>
+  <div><h3>Delay drift &middot; &micro;s/s</h3><svg id="dbg_drift" viewBox="0 0 640 170"></svg></div>
+  <div><h3>Path gain (emulated) &middot; dB</h3><svg id="dbg_gain" viewBox="0 0 640 170"></svg></div>
+  <div><h3>Common TA &middot; feeder link or ISL round trip &middot; ms</h3><svg id="dbg_cta" viewBox="0 0 640 170"></svg></div>
+  <div><h3>UL PUSCH SINR per DU &middot; dB &middot; red ticks = CRC KO</h3><svg id="dbg_sinr" viewBox="0 0 640 170"></svg></div>
+  <div><h3>UE ping round trip &middot; ms &middot; red = lost</h3><svg id="dbg_ping" viewBox="0 0 640 170"></svg></div>
+  <div><h3>UE elevation &middot; deg</h3><svg id="dbg_el" viewBox="0 0 640 170"></svg></div>
+ </div></div>
+
+<div class="card" id="poscard"><h2>UE positioning &middot; NRPPa, LPP, DL-PRS<span class="r path" id="possum"></span></h2>
  <div class="fix" id="fix"></div>
  <div class="pos" id="pos"></div>
  <div class="scroll"><svg id="poschart" viewBox="0 0 1300 200" role="img" aria-label="UL-RTOA reported to the LMF over time"></svg></div>
@@ -999,7 +1205,9 @@ function drawSats(sats){
    <dl class="kv"><div><dt>Elev</dt>${n.el.toFixed(1)}<span>°</span></div><div><dt>Range</dt>${n.km.toFixed(0)}<span>km</span></div>
    <div><dt>RTT</dt>${n.ms.toFixed(2)}<span>ms</span></div><div><dt>Drift</dt>${n.drift.toFixed(1)}<span>µs/s</span></div>
    <div><dt>Doppler</dt>${n.dop>0?"+":""}${n.dop.toFixed(1)}<span>kHz</span></div>
-   <div><dt>Link</dt>${n.el>0?'<span style="color:var(--ok)">up</span>':'<span style="color:var(--err)">below</span>'}</div></dl></div>`;}).join("")
+   <div><dt>Link</dt>${n.el>0?'<span style="color:var(--ok)">up</span>':'<span style="color:var(--err)">below</span>'}</div>
+   ${n.gain!=null&&n.gain!==0?`<div><dt>Path gain</dt>${n.gain.toFixed(1)}<span>dB</span></div>`:""}
+   ${n.cta_ms?`<div><dt>Common TA</dt>${n.cta_ms.toFixed(2)}<span>ms</span></div>`:""}</dl></div>`;}).join("")
   || `<div class="empty">No satellite in view.</div>`;
  $("gone").hidden=!gone.length;
  $("gone").innerHTML="released: "+gone.map(s=>`<span style="color:${COL(s.color)}">SAT${s.sat}</span> (last ${esc(s.last)})`).join(" · ");
@@ -1149,6 +1357,73 @@ function drawPos(p){
  for(const m of pts) mk("circle",{cx:X(m.t),cy:Y(m.rtoa),r:2,fill:"var(--s3)"},svg);
 }
 
+// One small time-series chart: series = [{label, color, pts:[{t, v}]}], marks = [{t, label}] drawn as red ticks.
+function drawLines(id, series, tEnd, marks){
+ const svg=$(id); svg.innerHTML="";
+ const W=640,H=170,L=48,Rm=8,T=10,Bm=22, tStart=Math.max(0,tEnd-1500);
+ const pts=series.flatMap(s=>s.pts.filter(p=>p.v!=null&&isFinite(p.v)&&p.t>=tStart));
+ if(!pts.length){ const t=mk("text",{x:W/2,y:H/2,"font-size":12,fill:"var(--mute)","text-anchor":"middle"},svg);
+  t.textContent="no data"; return; }
+ let lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v));
+ if(hi-lo<1e-6){ lo-=1; hi+=1; } const pad=(hi-lo)*.08; lo-=pad; hi+=pad;
+ const X=t=>L+(W-L-Rm)*(t-tStart)/Math.max(1,tEnd-tStart), Y=v=>T+(H-T-Bm)*(1-(v-lo)/(hi-lo));
+ for(let k=0;k<=3;k++){const v=lo+(hi-lo)*k/3;
+  mk("line",{x1:L,x2:W-Rm,y1:Y(v),y2:Y(v),stroke:"var(--rule)","stroke-width":1},svg);
+  const t=mk("text",{x:L-6,y:Y(v)+4,"font-size":10,fill:"var(--mute)","text-anchor":"end"},svg);
+  t.textContent=Math.abs(hi-lo)<5?v.toFixed(2):v.toFixed(0);}
+ for(let k=0;k<=3;k++){const tt=tStart+(tEnd-tStart)*k/3;
+  const t=mk("text",{x:X(tt),y:H-6,"font-size":10,fill:"var(--mute)","text-anchor":"middle"},svg);
+  t.textContent=`-${Math.round((tEnd-tt)/60)} min`;}
+ for(const m of marks||[]) if(m.t>=tStart)
+  mk("line",{x1:X(m.t),x2:X(m.t),y1:T,y2:H-Bm,stroke:"var(--err)","stroke-width":1,opacity:.55},svg);
+ for(const s of series){
+  const ps=s.pts.filter(p=>p.v!=null&&isFinite(p.v)&&p.t>=tStart); if(!ps.length) continue;
+  mk("polyline",{points:ps.map(p=>`${X(p.t).toFixed(1)},${Y(p.v).toFixed(1)}`).join(" "),fill:"none",
+   stroke:s.color,"stroke-width":1.8},svg);
+  const l=ps[ps.length-1], t=mk("text",{x:X(l.t)-3,y:Y(l.v)-5,"font-size":10,fill:s.color,"text-anchor":"end"},svg);
+  t.textContent=s.label;}
+}
+
+function drawDebug(d){
+ const tEnd=d.t_now||0, sats=d.sats||[];
+ const ser=f=>sats.map(s=>({label:`SAT${s.sat}`,color:COL(s.color),pts:s.track.map(p=>({t:p.t,v:f(p)}))}));
+ drawLines("dbg_rtt",ser(p=>p.ms),tEnd); drawLines("dbg_dop",ser(p=>p.dop),tEnd);
+ drawLines("dbg_drift",ser(p=>p.drift),tEnd); drawLines("dbg_gain",ser(p=>p.g),tEnd);
+ drawLines("dbg_cta",ser(p=>p.c),tEnd); drawLines("dbg_el",ser(p=>p.el),tEnd);
+ const pu=d.pusch||[];
+ drawLines("dbg_sinr",pu.map(g=>({label:g.label,color:COL(g.color),pts:g.pts.map(p=>({t:p.t,v:p.sinr}))})),tEnd,
+  pu.flatMap(g=>g.pts.filter(p=>p.ko&&!p.ok).map(p=>({t:p.t}))));
+ const pg=d.ping||[];
+ drawLines("dbg_ping",pg.map(g=>({label:"UE",color:"var(--ink)",pts:g.pts})),tEnd,pg.flatMap(g=>g.gaps));
+}
+
+function drawF1(d){
+ const f=d.f1||[];
+ $("f1card").hidden=!f.length;
+ if(!f.length) return;
+ $("f1now").innerHTML=f.map(s=>`<div class="sat"><div class="h"><i style="background:${COL(s.sat)}"></i><b>SAT${s.sat} DU</b>
+  <span class="role ${s.now.down?"released":s.now.via!==s.sat?"target":"serving"}">${s.now.down?"F1 DOWN":
+   s.now.via!==s.sat?`VIA ISL → SAT${s.now.via} FEEDER`:"OWN FEEDER"}</span></div>
+  <dl class="kv"><div><dt>F1 one way</dt>${(s.now.f1/1000).toFixed(2)}<span>ms</span></div>
+  <div><dt>Feeder</dt>${(s.now.feeder/1000).toFixed(2)}<span>ms</span></div>
+  <div><dt>ISL</dt>${(s.now.isl/1000).toFixed(2)}<span>ms</span></div>
+  <div><dt>GW-CU</dt>${(s.now.gwcu/1000).toFixed(2)}<span>ms</span></div></dl></div>`).join("");
+ const svg=$("f1chart"); svg.innerHTML="";
+ const W=1300,H=200,L=52,Rm=14,T=14,Bm=26;
+ const all=f.flatMap(s=>s.track); if(!all.length) return;
+ const tEnd=Math.max(d.t_now||0,...all.map(p=>p.t)), tStart=Math.max(Math.min(...all.map(p=>p.t)),tEnd-1500);
+ const hi=Math.max(...all.map(p=>p.v))*1.1/1000, lo=0;
+ const X=t=>L+(W-L-Rm)*(t-tStart)/Math.max(1,tEnd-tStart), Y=v=>T+(H-T-Bm)*(1-(v-lo)/Math.max(1e-6,hi-lo));
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;
+  mk("line",{x1:L,x2:W-Rm,y1:Y(v),y2:Y(v),stroke:"var(--rule)","stroke-width":1},svg);
+  const t=mk("text",{x:L-8,y:Y(v)+4,"font-size":11,fill:"var(--mute)","text-anchor":"end"},svg); t.textContent=v.toFixed(1)+" ms";}
+ for(const s of f){
+  const pts=s.track.filter(p=>p.t>=tStart).map(p=>`${X(p.t).toFixed(1)},${Y(p.v/1000).toFixed(1)}`).join(" ");
+  mk("polyline",{points:pts,fill:"none",stroke:COL(s.sat),"stroke-width":2},svg);
+  const last=s.track[s.track.length-1];
+  const t=mk("text",{x:X(last.t)-4,y:Y(last.v/1000)-6,"font-size":11,fill:COL(s.sat),"text-anchor":"end"},svg); t.textContent=`SAT${s.sat}`;}
+}
+
 function drawEvents(evs){
  if(!evs.length){ $("events").innerHTML='<div class="empty">Nothing yet.</div>'; return; }
  $("events").innerHTML=evs.slice().reverse().slice(0,120).map(e=>
@@ -1172,14 +1447,16 @@ async function tick(){
  if(seen===null){ seen=new Set(evs.map(e=>e.id)); }
  else for(const e of evs) if(!seen.has(e.id)){ seen.add(e.id); if(!e.hist){ toast(e); fresh.add(e.id);
   setTimeout(()=>fresh.delete(e.id),15000);} }
- drawEvents(evs); drawPos(d.pos);
+ $("poscard").hidden=!d.lmf;
+ drawEvents(evs); if(d.lmf) drawPos(d.pos); drawF1(d);
+ $("mode").hidden=!d.mode; $("mode").textContent=d.mode?"Testbed: "+d.mode:"";
  $("nswitch").textContent=evs.filter(e=>e.title.startsWith("Satellite switched")).length;
  if(d.error) return;
  $("clock").textContent=d.now;
  const srv=d.sats.find(s=>s.role==="serving");
  $("serving").innerHTML=srv?`<span style="color:${COL(srv.color)}">SAT${srv.sat}</span> ${srv.now.el.toFixed(1)}°`:"—";
  $("skykey").textContent=d.sats.length+" satellites tracked";
- drawMask(d.switch_el); drawSky(d.sats); drawNext(d); drawSats(d.sats); drawChart(d);
+ drawMask(d.switch_el); drawSky(d.sats); drawNext(d); drawSats(d.sats); drawChart(d); drawDebug(d);
 }
 tick(); setInterval(tick,1000);
 </script>
@@ -1209,10 +1486,12 @@ if __name__ == "__main__":
     if "--ue" in args:
         UE_LOG = args.pop(args.index("--ue") + 1); args.remove("--ue")
     # The run written most recently wins, so a stale earlier run never shadows the live one.
-    LOGS = args or newest_group([PAIR, SWITCH, TRAIN, SOLO, NRPPA]) or SOLO
+    LOGS = args or newest_group([PAIR, SWITCH, TRAIN, SOLO, NRPPA, REGEN]) or SOLO
     if UE_LOG is None:
         UE_LOG = (newest_group([[p] for p in UE_CANDIDATES]) or [None])[0]
     GNBS = [GnbLog(p, i) for i, p in enumerate(LOGS)]
+    NETEM = NetemLog(NETEM_LOG)
+    PING = PingLog((newest_group([[p] for p in PING_LOGS]) or PING_LOGS)[0])
     UE = UeLog(UE_LOG) if UE_LOG else None
     LMF = LmfLog(LMF_CONTAINER) if LMF_CONTAINER != "none" else None
     socketserver.TCPServer.allow_reuse_address = True

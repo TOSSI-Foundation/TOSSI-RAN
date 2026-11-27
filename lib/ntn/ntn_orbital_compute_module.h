@@ -79,6 +79,16 @@ std::optional<double> compute_service_link_rtt_drift(const ntn_orbital_state&   
 std::optional<double> compute_service_link_elevation(const ntn_orbital_state&      state,
                                                      const geodetic_coordinates_t& ref_location);
 
+/// \brief Computes the ta-Info of a cell whose satellite reaches its gNB-DU over an inter-satellite link: the ISL
+/// round trip to the satellite carrying the DU, and its drift, take the place of the feeder link's (TS 38.300,
+/// Section 16.14.2.1). The uplink time synchronization reference point is then the DU.
+std::optional<ta_info_t> compute_isl_ta_info(const ntn_orbital_state& cell_sat, const ntn_orbital_state& du_sat);
+
+/// \brief Computes the free-space path gain of the service link at \c ref_location, relative to the satellite
+/// overhead, in dB (TR 38.811, Section 6.6.2). Zero at the zenith, negative towards the horizon.
+std::optional<double> compute_service_link_path_gain_db(const ntn_orbital_state&      state,
+                                                        const geodetic_coordinates_t& ref_location);
+
 /// Computes satellite orbital propagation, ephemeris, and TA-info for a given epoch time.
 class ntn_orbital_compute_module
 {

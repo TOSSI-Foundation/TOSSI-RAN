@@ -73,6 +73,9 @@ struct du_high_unit_sat_switch_config {
 struct du_high_unit_ntn_serving_cell_config {
   /// Reference to the serving cell's satellite (global reference or inline definition).
   ntn_satellite_config sat_ref;
+  /// satellite_idx of the satellite carrying the gNB-DU, when this cell's satellite reaches it over an
+  /// inter-satellite link. Requires feeder_link_info, whose ta-Info then follows the ISL.
+  std::optional<unsigned> isl_peer_satellite;
 
   /// Reference location of the serving cell in geodetic coordinates format (in degrees).
   std::optional<geodetic_coordinates_t> reference_location;
@@ -125,6 +128,9 @@ struct du_high_unit_ntn_serving_cell_config {
   /// the propagation delay. Off by default: it is only correct when the UE compensates it, and the OAI UE only
   /// does so with --cont-fo-comp, so the two have to be enabled together.
   bool emulate_doppler = false;
+  /// Whether an emulated NTN channel also scales the downlink by the free-space path gain of the service link,
+  /// relative to the satellite overhead. Cells on different satellites then differ in RSRP at the UE.
+  bool emulate_path_loss = false;
   /// Moving reference location for NTN Earth-moving cell (R18).
   std::optional<geodetic_coordinates_t> moving_ref_location;
   /// Satellite switch with resynchronization parameters (R18).

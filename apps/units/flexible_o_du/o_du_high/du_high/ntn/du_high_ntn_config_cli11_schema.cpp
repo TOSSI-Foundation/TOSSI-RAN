@@ -10,6 +10,7 @@
 #include "ocudu/support/cli11_utils.h"
 #include "ocudu/support/config_parsers.h"
 #include "ocudu/support/string_parsing_utils.h"
+#include <memory>
 
 using namespace ocudu;
 
@@ -229,6 +230,18 @@ static void configure_cli11_ntn_args(CLI::App&                             app,
                  "the UE compensates it (OAI: --cont-fo-comp), so enable both together or neither")
       ->capture_default_str();
 
+  add_option(app,
+             "--isl_peer_satellite",
+             serv_cell_ntn_config.isl_peer_satellite,
+             "satellite_idx of the satellite carrying the gNB-DU, reached from this cell's satellite over an ISL")
+      ->capture_default_str();
+
+  app.add_option("--emulate_path_loss",
+                 serv_cell_ntn_config.emulate_path_loss,
+                 "Scale the downlink of an emulated NTN channel by the service-link free-space path gain, relative "
+                 "to the satellite overhead")
+      ->capture_default_str();
+
   // Broadcast Ephemeris Info type in SIB19.
   add_option(app,
              "--use_state_vector",
@@ -327,22 +340,24 @@ static void configure_cli11_ntn_args(CLI::App&                             app,
 
 void ocudu::configure_cli11_cell_ntn_args(CLI::App& app, std::optional<du_high_unit_cell_ntn_config>& cell_ntn_params)
 {
-  static du_high_unit_cell_ntn_config         ntn_cfg;
-  static du_high_unit_ntn_serving_cell_config serving_cfg;
-  CLI::App* ntn_subcmd = add_subcommand(app, "ntn", "NTN configuration")->configurable();
+  // Scratch per call, not shared: the cells list configures one sub-app per cell, and a shared one carries the values
+  // of one cell into the next and into cell_cfg. The parse callback owns it, so it outlives the options bound to it.
+  auto      ntn_cfg     = std::make_shared<du_high_unit_cell_ntn_config>();
+  auto      serving_cfg = std::make_shared<du_high_unit_ntn_serving_cell_config>();
+  CLI::App* ntn_subcmd  = add_subcommand(app, "ntn", "NTN configuration")->configurable();
 
   // An NTN serving cell always has a cell_specific_koffset; a TN-band cell that only reports NTN neighbor
   // cells does not, so this is used to decide whether \c serving should be populated.
   if (not cell_ntn_params.has_value()) {
     // Configure NTN options.
-    configure_cli11_ntn_args(*ntn_subcmd, ntn_cfg, serving_cfg);
-    auto ntn_verify_callback = [&]() {
+    configure_cli11_ntn_args(*ntn_subcmd, *ntn_cfg, *serving_cfg);
+    auto ntn_verify_callback = [&app, &cell_ntn_params, ntn_cfg, serving_cfg]() {
       CLI::App* ntn_sub_cmd = app.get_subcommand("ntn");
       if (ntn_sub_cmd->count() != 0) {
-        if (serving_cfg.cell_specific_koffset.count() != 0) {
-          ntn_cfg.serving = serving_cfg;
+        if (serving_cfg->cell_specific_koffset.count() != 0) {
+          ntn_cfg->serving = *serving_cfg;
         }
-        cell_ntn_params = ntn_cfg;
+        cell_ntn_params = *ntn_cfg;
       }
     };
     ntn_subcmd->parse_complete_callback(ntn_verify_callback);
@@ -350,12 +365,12 @@ void ocudu::configure_cli11_cell_ntn_args(CLI::App& app, std::optional<du_high_u
     // Seed the scratch serving-cell config from any value already loaded from YAML, so CLI options only override
     // the fields they explicitly set.
     if (cell_ntn_params->serving) {
-      serving_cfg = *cell_ntn_params->serving;
+      *serving_cfg = *cell_ntn_params->serving;
     }
-    configure_cli11_ntn_args(*ntn_subcmd, *cell_ntn_params, serving_cfg);
-    ntn_subcmd->parse_complete_callback([&cell_ntn_params]() {
-      if (serving_cfg.cell_specific_koffset.count() != 0) {
-        cell_ntn_params->serving = serving_cfg;
+    configure_cli11_ntn_args(*ntn_subcmd, *cell_ntn_params, *serving_cfg);
+    ntn_subcmd->parse_complete_callback([&cell_ntn_params, serving_cfg]() {
+      if (serving_cfg->cell_specific_koffset.count() != 0) {
+        cell_ntn_params->serving = *serving_cfg;
       }
     });
   }

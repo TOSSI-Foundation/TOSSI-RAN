@@ -65,6 +65,7 @@ bool ntn_ru_doppler_adapter::handle_ntn_channel_emulation(const ocudu_ntn::ntn_c
   ntn_req.service_drift_us_per_s = request.service_drift_us_per_s;
   ntn_req.emulate_doppler        = request.emulate_doppler;
   ntn_req.link_up                = request.link_up;
+  ntn_req.path_gain_db           = request.path_gain_db;
 
   if (!ntn_ctrl->set_ntn_channel(request.sector_id, ntn_req)) {
     return false;

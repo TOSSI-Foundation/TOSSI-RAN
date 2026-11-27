@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <algorithm>
+#include <array>
 #include <map>
 #include <string>
 #include <string_view>
@@ -175,17 +176,26 @@ struct ntn_link_state {
   std::atomic<uint64_t> base_ts{0};
   std::atomic<bool>     base_ts_valid{false};
   std::atomic<double>   doppler_hz{0.0};
-  // Fraction of the round trip carried by the downlink rather than the receive path.
-  std::atomic<double>   dl_share{0.0};
   std::atomic<bool>     active{false};
   /// False once the satellite has set. The receive path then carries nothing.
   std::atomic<bool>     link_up{true};
 };
 
+/// Stream the calling thread is driving, see rfsim_select_stream(). Every rfsimulator device runs on the thread of
+/// its caller, so the channel hooks it invokes belong to that stream.
+thread_local unsigned current_stream = 0;
+
+/// Fraction of the round trip carried by the downlink rather than the receive path. One setting for every stream.
+std::atomic<double>& ntn_dl_share()
+{
+  static std::atomic<double> share{0.0};
+  return share;
+}
+
 ntn_link_state& ntn_link()
 {
-  static ntn_link_state state;
-  return state;
+  static std::array<ntn_link_state, ocudu::RFSIM_SHIM_MAX_STREAMS> states;
+  return states[current_stream];
 }
 
 /// Sampling rate reported by the rfsimulator at load_channellist() time, needed to turn a delay in microseconds
@@ -244,10 +254,15 @@ double round_trip_us_at(uint64_t TS, double sample_rate)
 
 } // namespace
 
+void ocudu::rfsim_select_stream(unsigned stream_id)
+{
+  current_stream = std::min(stream_id, RFSIM_SHIM_MAX_STREAMS - 1);
+}
+
 void ocudu::rfsim_set_ntn_dl_share(double share)
 {
   const double clamped = std::min(std::max(share, 0.0), 1.0);
-  ntn_link().dl_share.store(clamped, std::memory_order_relaxed);
+  ntn_dl_share().store(clamped, std::memory_order_relaxed);
   rfsim_log(OAILOG_INFO, 0, "NTN channel: %.0f%% of the round trip carried by the downlink\n", clamped * 100.0);
 }
 
@@ -284,13 +299,15 @@ channel_desc_t* find_channel_desc_fromname(const char* name)
   if (name == nullptr) {
     return nullptr;
   }
-  auto& models = channel_models();
-  auto  it     = models.find(name);
+  // Each stream's peers are their own models: two devices name their first peer alike.
+  const std::string key    = std::string(name) + "#" + std::to_string(current_stream);
+  auto&             models = channel_models();
+  auto              it     = models.find(key);
   if (it != models.end()) {
     return it->second;
   }
   channel_desc_t* desc = make_model(name);
-  models.emplace(name, desc);
+  models.emplace(key, desc);
   return desc;
 }
 
@@ -356,7 +373,7 @@ void update_channel_model(channel_desc_t* desc, int nbSamples, uint64_t TS)
   if (round_trip_us < 0.0) {
     return;
   }
-  const double delay_us = round_trip_us * (1.0 - ntn_link().dl_share.load(std::memory_order_relaxed));
+  const double delay_us = round_trip_us * (1.0 - ntn_dl_share().load(std::memory_order_relaxed));
   desc->channel_offset  = static_cast<uint64_t>(std::llround(std::max(delay_us, 0.0) * 1e-6 * sample_rate));
 
   const double doppler   = ntn_link().doppler_hz.load(std::memory_order_relaxed);
@@ -372,7 +389,7 @@ uint64_t ntn_tx_offset_samples(uint64_t TS)
   if (round_trip_us < 0.0) {
     return 0;
   }
-  const double delay_us = round_trip_us * ntn_link().dl_share.load(std::memory_order_relaxed);
+  const double delay_us = round_trip_us * ntn_dl_share().load(std::memory_order_relaxed);
   return static_cast<uint64_t>(std::llround(std::max(delay_us, 0.0) * 1e-6 * sample_rate));
 }
 

@@ -97,6 +97,8 @@ struct ntn_channel_request {
   bool emulate_doppler = false;
   /// Whether the satellite is above the horizon; false mutes the emulated link. See ntn_channel_emulation_request.
   bool link_up = true;
+  /// Gain applied to the emulated downlink, in dB. See ntn_channel_emulation_request.
+  double path_gain_db = 0.0;
 };
 
 // \brief Radio Unit - NTN channel emulation interface.

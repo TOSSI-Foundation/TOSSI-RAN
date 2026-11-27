@@ -17,6 +17,9 @@ namespace ocudu_ntn {
 struct ntn_serving_cell_config {
   /// Satellite this cell is associated with.
   unsigned satellite_index;
+  /// Satellite carrying the gNB-DU, when this cell's satellite reaches the DU over an inter-satellite link. ta-Info
+  /// then follows the ISL instead of a feeder link.
+  std::optional<unsigned> isl_peer_satellite_index;
 
   /// SIB19 fields exempt from SIB1 valuetag (changes don't trigger SI change notifications).
   /// Moving reference location for NTN Earth-moving cell. Exempt from SI change determination per TS 38.331.
@@ -126,6 +129,9 @@ struct ntn_cell_config {
   /// Whether to impose the service-link Doppler on the transmit carrier for an emulated NTN channel. See
   /// du_high_unit_ntn_serving_cell_config::emulate_doppler.
   bool emulate_doppler = false;
+  /// Whether to scale the emulated downlink by the service-link free-space path gain. See
+  /// du_high_unit_ntn_serving_cell_config::emulate_path_loss.
+  bool emulate_path_loss = false;
   /// Downlink carrier centre frequency in Hz. Only used to turn the propagated range rate into the Doppler
   /// shift imposed on the transmit carrier for an emulated NTN channel; zero disables that.
   double dl_carrier_freq_hz = 0.0;

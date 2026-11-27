@@ -78,7 +78,8 @@ convert_ntn_config_to_serving_cell_config(const du_high_unit_cell_ntn_config&   
 
   ocudu_ntn::ntn_serving_cell_config info = {};
 
-  info.satellite_index = *serving.sat_ref.satellite_idx;
+  info.satellite_index          = *serving.sat_ref.satellite_idx;
+  info.isl_peer_satellite_index = serving.isl_peer_satellite;
 
   // SIB19 fields exempt from valuetag.
   info.moving_reference_location = serving.moving_ref_location;
@@ -255,6 +256,7 @@ ocudu::generate_ntn_configuration_manager_config(const gnb_id_t&                
     out_cell.common_scs     = cell_cfg.common_scs;
     out_cell.dl_carrier_freq_hz = band_helper::nr_arfcn_to_freq(cell_cfg.dl_f_ref_arfcn);
     out_cell.emulate_doppler    = ntn_cfg.serving && ntn_cfg.serving->emulate_doppler;
+    out_cell.emulate_path_loss  = ntn_cfg.serving && ntn_cfg.serving->emulate_path_loss;
 
     // Build sat-switch target satellite (if configured).
     if (ntn_cfg.serving && ntn_cfg.serving->sat_switch_with_resync) {

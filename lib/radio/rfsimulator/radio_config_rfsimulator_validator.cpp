@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "radio_config_rfsimulator_validator.h"
+#include "rfsim_shim.h"
 #include "fmt/base.h"
 #include <cmath>
 
@@ -37,13 +38,18 @@ bool radio_config_rfsimulator_validator::is_configuration_valid(const radio_conf
     return false;
   }
 
-  if ((config.tx_streams.size() != 1) || (config.rx_streams.size() != 1)) {
-    fmt::print("The rfsimulator radio supports exactly one transmit and one receive stream.\n");
+  // One rfsimulator connection per stream, each carrying one cell in both directions.
+  if (config.tx_streams.empty() || (config.tx_streams.size() != config.rx_streams.size()) ||
+      (config.tx_streams.size() > RFSIM_SHIM_MAX_STREAMS)) {
+    fmt::print("The rfsimulator radio needs between 1 and {} streams, with as many transmit as receive streams.\n",
+               RFSIM_SHIM_MAX_STREAMS);
     return false;
   }
 
-  if (!validate_stream(config.tx_streams[0]) || !validate_stream(config.rx_streams[0])) {
-    return false;
+  for (unsigned i_stream = 0, e = config.tx_streams.size(); i_stream != e; ++i_stream) {
+    if (!validate_stream(config.tx_streams[i_stream]) || !validate_stream(config.rx_streams[i_stream])) {
+      return false;
+    }
   }
 
   if (!std::isnormal(config.sampling_rate_Hz) || (config.sampling_rate_Hz < 0.0)) {

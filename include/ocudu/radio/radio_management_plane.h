@@ -37,11 +37,22 @@ public:
   /// \return True if the operation is successful. Otherwise, false.
   virtual bool set_rx_freq(unsigned stream_id, double center_freq_Hz) = 0;
 
-  virtual bool set_ntn_channel(double one_way_delay_us,
-                               double delay_drift_us_per_s,
-                               double service_drift_us_per_s,
-                               bool   emulate_doppler,
-                               bool   link_up)
+  /// \brief Sets the emulated NTN channel of a stream. Only simulated radios implement it.
+  /// \param[in] stream_id              Radio stream identifier.
+  /// \param[in] one_way_delay_us       Delay of the receive path, in microseconds.
+  /// \param[in] delay_drift_us_per_s   Rate of change of that delay, in microseconds per second.
+  /// \param[in] service_drift_us_per_s Rate of change of the service-link delay alone, for the Doppler shift.
+  /// \param[in] emulate_doppler        Whether to rotate the carrier by the service-link Doppler.
+  /// \param[in] link_up                Whether the satellite is above the horizon.
+  /// \param[in] path_gain_db           Gain applied to the transmitted samples, in dB.
+  /// \return True if the operation is successful. Otherwise, false.
+  virtual bool set_ntn_channel(unsigned stream_id,
+                               double   one_way_delay_us,
+                               double   delay_drift_us_per_s,
+                               double   service_drift_us_per_s,
+                               bool     emulate_doppler,
+                               bool     link_up,
+                               double   path_gain_db)
   {
     return false;
   }

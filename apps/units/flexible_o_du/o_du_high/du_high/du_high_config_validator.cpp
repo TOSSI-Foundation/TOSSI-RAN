@@ -563,7 +563,7 @@ static bool validate_ntn_satellite_refs(const std::vector<du_high_unit_cell_conf
           fmt::print(
               "cells[{}].ntn.satellite_idx={} not found in ntn.satellites.\n", i, *serving.sat_ref.satellite_idx);
           valid = false;
-        } else if (serving.feeder_link_info) {
+        } else if (serving.feeder_link_info and not serving.isl_peer_satellite) {
           if (not it->second->gateway_location and not it->second->ta_info) {
             fmt::print("cells[{}].ntn: feeder_link_info requires the referenced satellite (satellite_idx={}) to have "
                        "gateway_location or ta_info set.\n",
@@ -571,6 +571,17 @@ static bool validate_ntn_satellite_refs(const std::vector<du_high_unit_cell_conf
                        *serving.sat_ref.satellite_idx);
             valid = false;
           }
+        }
+      }
+      if (serving.isl_peer_satellite) {
+        if (not serving.feeder_link_info) {
+          fmt::print("cells[{}].ntn: isl_peer_satellite requires feeder_link_info, which broadcasts the ISL ta-Info.\n",
+                     i);
+          valid = false;
+        }
+        if (available.find(*serving.isl_peer_satellite) == available.end()) {
+          fmt::print("cells[{}].ntn.isl_peer_satellite={} not found in ntn.satellites.\n", i, *serving.isl_peer_satellite);
+          valid = false;
         }
       }
       if (serving.sat_switch_with_resync && serving.sat_switch_with_resync->sat_ref.satellite_idx) {

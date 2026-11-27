@@ -42,6 +42,8 @@ struct ntn_channel_emulation_request {
   bool emulate_doppler = false;
   // \brief Whether the satellite is above the horizon at the reference location.
   bool link_up = true;
+  /// Gain applied to the emulated downlink, in dB. Zero leaves the samples untouched.
+  double path_gain_db = 0.0;
 };
 
 /// \brief Interface for handling NTN Doppler compensation requests.

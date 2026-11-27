@@ -11,6 +11,7 @@
 #include "ocudu/support/test_utils.h"
 #include "fmt/printf.h"
 #include <gtest/gtest.h>
+#include <cmath>
 #include <iomanip>
 
 using namespace ocudu;
@@ -167,4 +168,26 @@ TEST(test_ntn_assistance_info_cfg_generator, feeder_link_scenario)
     ASSERT_NEAR(
         ta_info.ta_common_drift_variant, expected_ta_info.ta_common_drift_variant, fl_delay_drift_var_tolerance_us);
   }
+}
+
+/// Two satellites 16 deg apart in one 600 km circular orbit: the ISL round trip is 2 x 1936.4 km / c, and stays
+/// constant as they fly together.
+TEST(test_ntn_assistance_info_cfg_generator, isl_ta_info_follows_the_isl_range)
+{
+  static constexpr double radius_m = 6956752.3;
+  static constexpr double speed_ms = 7569.47;
+  const double            sep_rad  = 16.0 * M_PI / 180.0;
+
+  ntn_orbital_state du_sat   = {};
+  du_sat.success             = true;
+  du_sat.sat_ecef            = {{0, 0, radius_m}, {0, speed_ms, 0}};
+  ntn_orbital_state cell_sat = {};
+  cell_sat.success           = true;
+  cell_sat.sat_ecef          = {{0, -radius_m * std::sin(sep_rad), radius_m * std::cos(sep_rad)},
+                                {0, speed_ms * std::cos(sep_rad), speed_ms * std::sin(sep_rad)}};
+
+  const std::optional<ta_info_t> ta_info = compute_isl_ta_info(cell_sat, du_sat);
+  ASSERT_TRUE(ta_info.has_value());
+  ASSERT_NEAR(ta_info->ta_common, 12918.2, 0.5);
+  ASSERT_NEAR(ta_info->ta_common_drift, 0.0, 1e-3);
 }

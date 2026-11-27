@@ -9,6 +9,7 @@
 #include "propagators/keplerian_propagator.h"
 #include "propagators/rk4_propagator.h"
 #include <chrono>
+#include <cmath>
 #include <vector>
 
 using namespace ocudu;
@@ -278,6 +279,43 @@ std::optional<std::chrono::microseconds> ocudu_ntn::compute_service_link_rtt(con
     return std::nullopt;
   }
   return std::chrono::round<std::chrono::microseconds>(*rtt);
+}
+
+std::optional<ta_info_t> ocudu_ntn::compute_isl_ta_info(const ntn_orbital_state& cell_sat,
+                                                        const ntn_orbital_state& du_sat)
+{
+  if (not cell_sat.success or not du_sat.success) {
+    return std::nullopt;
+  }
+  const state_vector rel   = cell_sat.sat_ecef - du_sat.sat_ecef;
+  const double       range = norm(rel.position);
+  if (range <= 0.0) {
+    return std::nullopt;
+  }
+  const double range_rate = dot(rel.position, rel.velocity) / range;
+  // Same ranges as the feeder-link fit, the limits of taCommon-r17 and taCommonDrift-r17 (TS 38.331).
+  ta_info_t ta_info               = {};
+  ta_info.ta_common               = std::clamp(2.0 * range / SPEED_OF_LIGHT_KM_S * 1e3, 0.0, 270730.0);
+  ta_info.ta_common_drift         = std::clamp(2.0 * range_rate / SPEED_OF_LIGHT_KM_S * 1e3, -51.4606, 51.4606);
+  ta_info.ta_common_drift_variant = 0.0;
+  return ta_info;
+}
+
+std::optional<double> ocudu_ntn::compute_service_link_path_gain_db(const ntn_orbital_state&      state,
+                                                                  const geodetic_coordinates_t& ref_location)
+{
+  if (not state.success) {
+    return std::nullopt;
+  }
+  const state_vector ref_ecef =
+      coordinate_converter::geodetic_to_ecef(ref_location.latitude, ref_location.longitude, ref_location.altitude);
+  const double range = norm((state.sat_ecef - ref_ecef).position);
+  // Overhead, the satellite is its orbit radius minus the local Earth radius away.
+  const double overhead = norm(state.sat_ecef.position) - norm(ref_ecef.position);
+  if (range <= 0.0 or overhead <= 0.0) {
+    return std::nullopt;
+  }
+  return -20.0 * std::log10(range / overhead);
 }
 
 std::optional<double> ocudu_ntn::compute_service_link_elevation(const ntn_orbital_state&      state,

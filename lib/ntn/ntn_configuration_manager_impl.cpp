@@ -707,27 +707,49 @@ bool ntn_configuration_manager_impl::send_ntn_channel_emulation_request(const nt
   // A satellite below the horizon has no line of sight, so the emulated link must carry nothing.
   static constexpr double     min_elevation_deg = 0.0;
   const std::optional<double> elevation_deg     = compute_service_link_elevation(state, *ref_location);
-  req.link_up = elevation_deg.has_value() and (*elevation_deg >= min_elevation_deg);
+  const bool above_horizon = elevation_deg.has_value() and (*elevation_deg >= min_elevation_deg);
+  // Past t-Service the cell no longer serves its area (TS 38.331, SIB19), which is a hard switch for its UEs: nothing
+  // stays on air. A satellite switch hands the cell to its next satellite at that instant instead.
+  // Against the current time, not the epoch: the epoch leads by up to an SI period.
+  const time_point now        = state.epoch_time - std::chrono::duration_cast<time_point::duration>(epoch_lead);
+  const bool       in_service = not cell_cfg.ntn_cfg->t_service or cell_cfg.sat_switch or
+                          now < *cell_cfg.ntn_cfg->t_service;
+  req.link_up = above_horizon and in_service;
   if (req.link_up != ntn_link_was_up) {
-    logger.info("NTN: satellite {} the horizon at the reference location, elevation {:.2f} deg: emulated link {}",
-                req.link_up ? "rose above" : "set below",
-                elevation_deg.value_or(0.0),
-                req.link_up ? "up" : "down");
+    if (in_service) {
+      logger.info("NTN: satellite {} the horizon at the reference location, elevation {:.2f} deg: emulated link {}",
+                  req.link_up ? "rose above" : "set below",
+                  elevation_deg.value_or(0.0),
+                  req.link_up ? "up" : "down");
+    } else {
+      logger.info("NTN: cell={:#x} past t-Service: emulated link down", cell_cfg.nr_cgi.nci);
+    }
     ntn_link_was_up = req.link_up;
   }
 
   // The radio derives the Doppler from the drift and rotates the carrier itself, per sample, on both legs.
   req.emulate_doppler = cell_cfg.emulate_doppler;
 
+  if (cell_cfg.emulate_path_loss) {
+    req.path_gain_db = compute_service_link_path_gain_db(state, *ref_location).value_or(0.0);
+  }
+
   if (not doppler_handler->handle_ntn_channel_emulation(req)) {
     return false;
   }
 
-  logger.info("Emulated NTN channel updated, cell={:#x} rx_delay={:.3f}us drift={:.3f}us/s doppler={} sat={}",
+  // The part of the delay beyond the service link: the feeder link or ISL, as broadcast in ta-Info.
+  const double common_ta_us =
+      ref_location_ul_ta->count() -
+      compute_service_link_rtt_exact(state, *ref_location).value_or(*ref_location_ul_ta).count();
+  logger.info("Emulated NTN channel updated, cell={:#x} rx_delay={:.3f}us drift={:.3f}us/s doppler={} gain={:.2f}dB "
+              "common_ta={:.1f}us sat={}",
               cell_cfg.nr_cgi.nci,
               req.rx_delay.count(),
               req.delay_drift_us_per_s,
               req.emulate_doppler ? "on" : "off",
+              req.path_gain_db,
+              common_ta_us,
               cell_cfg.ntn_cfg->satellite_index);
   return true;
 }
@@ -877,6 +899,17 @@ void ntn_configuration_manager_impl::periodic_ntn_config_update_task(const nr_ce
       logger.warning(
           "Failed to generate propagated NTN config, cell={:#x} slot={} epoch={:%T}", nr_cgi.nci, sl, epoch_time);
       return;
+    }
+
+    if (ntn_cfg.isl_peer_satellite_index) {
+      per_satellite_context* du_sat_ctx = find_satellite_context(*ntn_cfg.isl_peer_satellite_index);
+      if (du_sat_ctx == nullptr) {
+        logger.error("ISL peer satellite index {} not found, cell={:#x}", *ntn_cfg.isl_peer_satellite_index, nr_cgi.nci);
+        return;
+      }
+      const ntn_orbital_state du_sat_info =
+          compute_orbital_state(*du_sat_ctx, epoch_time, epoch_slot, ntn_ul_sync_validity_dur, serving_use_state_vector);
+      serving_ntn_info.ta_info = compute_isl_ta_info(serving_ntn_info, du_sat_info);
     }
 
     if (ntn_cfg.feeder_link_info && !serving_ntn_info.ta_info) {

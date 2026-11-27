@@ -135,15 +135,17 @@ bool ru_cfo_controller_sdr_impl::set_rx_cfo(unsigned sector_id, const cfo_compen
 
 bool ru_ntn_channel_controller_sdr_impl::set_ntn_channel(unsigned sector_id, const ntn_channel_request& ntn_request)
 {
-  (void)sector_id;
   if (radio == nullptr || *radio == nullptr) {
     return false;
   }
-  return (*radio)->get_management_plane().set_ntn_channel(static_cast<double>(ntn_request.rx_delay.count()),
+  // Each sector is its own radio stream, see ru_sdr_config_translator.
+  return (*radio)->get_management_plane().set_ntn_channel(sector_id,
+                                                          static_cast<double>(ntn_request.rx_delay.count()),
                                                           ntn_request.delay_drift_us_per_s,
                                                           ntn_request.service_drift_us_per_s,
                                                           ntn_request.emulate_doppler,
-                                                          ntn_request.link_up);
+                                                          ntn_request.link_up,
+                                                          ntn_request.path_gain_db);
 }
 
 bool ru_center_frequency_controller_sdr_impl::set_tx_center_frequency(unsigned sector_id, double center_freq_Hz)

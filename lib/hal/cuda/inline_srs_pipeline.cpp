@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "ocudu/hal/cuda/inline_srs_pipeline.h"
 
 #include "ocudu/ran/srs/srs_information.h"

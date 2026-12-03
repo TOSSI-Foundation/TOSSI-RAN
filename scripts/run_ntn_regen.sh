@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-#
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # run_ntn_regen.sh — partial-regenerative NTN testbed: gNB-DU(s) on board, gNB-CU on the ground behind the gateway,
 # F1 over the emulated feeder link (TR 38.821, Section 5.2.2), OAI nr-uesoftmodem over the rfsimulator.
 #

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # ML-based UL MCS Link Adaptation
 
 Machine-learning uplink MCS selection for the OCUDU scheduler. A gradient-boosted model predicts

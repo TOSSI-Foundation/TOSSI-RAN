@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # Satellite switch with re-sync over the rfsimulator: ONE OCUDU gNB flying two satellites, one OAI nr-
 # uesoftmodem.
 set -euo pipefail

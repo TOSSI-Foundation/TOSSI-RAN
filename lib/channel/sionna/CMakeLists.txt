@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 add_library(ocudu_channel_sionna STATIC
         cir_artifact.cpp
         cir_zmq_receiver.cpp

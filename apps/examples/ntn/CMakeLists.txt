@@ -1,7 +1,5 @@
-# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
-# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
-# Portions of this file may implement 3GPP specifications, which may be subject to additional licensing requirements.
-
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 
 add_executable(ntn_link_delay ntn_link_delay.cpp)
 target_include_directories(ntn_link_delay PRIVATE ${CMAKE_SOURCE_DIR})

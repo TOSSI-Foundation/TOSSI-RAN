@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Train the SVR-RFF BSR-periodicity model on captured dataset CSVs.
 
 Exports a compiled-in C++ seed header (--inc-out) and/or a hot-reloadable model blob (--model-out).

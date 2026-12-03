@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # rfsim workaround: DL from this DU to the OAI nrUE fails above ~MCS 9 on Sionna rfsim (99% BLER at MCS 19).
 cell_cfg:
   pdsch:

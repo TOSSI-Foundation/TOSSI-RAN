@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-#
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # ntn_f1_netem.sh — drives the F1 netem delay of each satellite namespace from apps/examples/ntn/ntn_link_delay.
 #
 #   sudo scripts/ntn_f1_netem.sh [-g US] [-s US] -- -c configs/ntn/regen/satellites.yml [--isl 1:2]

@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-#
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # run_stack.sh — launch the OCUDU-RAN stack (CU then DU).
 #
 # Starts the CU, waits for it to come up, then starts the DU pinned to cores 1-6.

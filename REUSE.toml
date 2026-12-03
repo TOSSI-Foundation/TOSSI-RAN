@@ -7,3 +7,61 @@ path = [
 ]
 SPDX-FileCopyrightText = "Copyright (C) 2021-2026 Software Radio Systems Limited"
 SPDX-License-Identifier = "BSD-3-Clause-Open-MPI"
+
+# ASN.1 modules of the O-RAN ALLIANCE, unchanged copies of its public artifact repository
+# (https://gitlab.o-ran.org/wg3). The licence travels with them (schemas/e2/*/LICENSE).
+[[annotations]]
+path = [
+    "schemas/e2/e2sm-llc/**",
+    "schemas/e2/e2sm-ccc/**",
+    "schemas/e2/e2sm/**",
+    "python/ocudu_e3/schema/o-ran/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) O-RAN ALLIANCE e.V."
+SPDX-License-Identifier = "LicenseRef-O-RAN-SCCL-1.0"
+
+[[annotations]]
+path = [
+    ".prettierignore",
+    "cmake/modules/asn1c-patches/*.patch",
+    "python/tests/fixtures/libe3_vectors.json",
+    "schemas/dapp/*.json",
+    "schemas/e2/e2sm_dapp-1.0.0.asn",
+    "tests/benchmarks/dapp/*.json",
+    "tests/interop/libe3/patches/*.patch",
+    "tests/unittests/dapp/*.inc",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (C) 2026 DeepSig Inc."
+SPDX-License-Identifier = "BSD-3-Clause-Clear"
+
+# TOSSI Foundation files without comment syntax (models, notebook, logo).
+[[annotations]]
+path = ["ml/models/*.model", "ml/slicemanager/*.model", "utils/sionna/*.ipynb", "docs/tossi-logo.png"]
+SPDX-FileCopyrightText = "2026 TOSSI Foundation"
+SPDX-License-Identifier = "Apache-2.0"
+
+# coRAN LABS xSM library (prebuilt).
+[[annotations]]
+path = "include/ocudu/xsm/libxsm.so"
+SPDX-FileCopyrightText = "2024-2026 coRAN LABS Private Limited"
+SPDX-License-Identifier = "Apache-2.0"
+
+# OpenAirInterface RF simulator files, unchanged except for the NTN delay work (headers carry
+# only the licence identifier, as upstream).
+[[annotations]]
+path = "lib/radio/rfsimulator/vendor/**"
+SPDX-FileCopyrightText = "OpenAirInterface Software Alliance"
+SPDX-License-Identifier = "LicenseRef-CSSL-1.0"
+
+# coRAN LABS xSM library header (Apache-2.0 text header without an SPDX identifier).
+[[annotations]]
+path = "include/ocudu/xsm/xsm/xsm.h"
+SPDX-FileCopyrightText = "2024-2026 coRAN LABS Private Limited"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "NOTICE"
+SPDX-FileCopyrightText = "2026 TOSSI Foundation"
+SPDX-License-Identifier = "Apache-2.0"

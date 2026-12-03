@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "ocudu/support/mac_phy_handoff_timing.h"
 
 #include <atomic>

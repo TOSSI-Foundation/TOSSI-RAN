@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
 # Satellite-to-satellite mobility between the gNB-DUs on satellites 1 and 2, both served by this gNB-CU: an intra-CU
 # inter-DU handover (TS 38.401, Section 8.2.1.1). OVERLAY on cu.yml, for MODE=isl of scripts/run_ntn_regen.sh:
 #

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Score the LMF's single-satellite NTN Multi-RTT fixes (TS 38.305 8.10) against the truth and the UE's claim.
 
 The LMF logs one line per location session once it has enough rounds:

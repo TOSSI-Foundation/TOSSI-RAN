@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # One gNB-DU on board satellite 1 serving two cells: cell A through satellite 1's own antenna, cell B through
 # satellite 2, whose payload the DU reaches over the inter-satellite link. A handover from A to B is satellite-to-
 # satellite mobility inside one DU (intra-CU intra-DU, TS 38.401, Section 8.2.1). MODE=isl_intradu of

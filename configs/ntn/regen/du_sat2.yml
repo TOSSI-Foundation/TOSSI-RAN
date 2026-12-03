@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # gNB-DU on board satellite 2. OVERLAY on du_sat1.yml and du_rfsim_client.yml, for MODE=isl of
 # scripts/run_ntn_regen.sh:
 #

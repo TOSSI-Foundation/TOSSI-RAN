@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # FAPI Split: Supported Topologies
 
 The FAPI L1/L2 split in this release always runs with **XFAPI** as the translator-bridge between `odu_low` (L1/PHY) and `odu_high` (L2/MAC). Two deployments are supported.

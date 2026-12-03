@@ -1,4 +1,5 @@
-
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
 
 #include "ocudu/channel/sionna/cir_artifact.h"
 #include "ocudu/channel/sionna/cir_source.h"

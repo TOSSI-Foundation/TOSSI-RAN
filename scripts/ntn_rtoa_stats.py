@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """UL-RTOA statistics from the OAI LMF's log, for the NTN positioning runs.
 
 The LMF prints one line per measurement it receives:

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 DeepSig Inc.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
 # C2: Class-C separate-process spectrum + SRS-ISAC (supervised workers, shared-memory ring).
 cell_cfg:
   # Periodic SRS feeds the Class-C SRS-ISAC producer. period_ms >= TDD period (5 ms).

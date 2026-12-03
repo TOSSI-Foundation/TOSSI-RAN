@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Network-verified UE location for NTN, from the gNB's own log. Rel-18 style, TS 38.305.
 
 WHAT IS BEING VERIFIED. A Rel-17 NTN UE pre-compensates the whole link round trip itself, from the SIB19

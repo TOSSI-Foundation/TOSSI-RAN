@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-#
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # ntn_netns.sh — network namespaces for the regenerative-payload testbeds, one per satellite-hosted gNB-DU.
 #
 #   sudo scripts/ntn_netns.sh up 1 2      # namespaces sat1, sat2

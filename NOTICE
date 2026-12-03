@@ -1,0 +1,48 @@
+TOSSI RAN
+Copyright 2026 TOSSI Foundation
+
+TOSSI RAN is derived from OCUDU (https://gitlab.com/ocudu/ocudu), release 26.10,
+Copyright (C) 2021-2026 Software Radio Systems Limited, licensed under the
+BSD-3-Clause-Open-MPI licence (see LICENSE). OCUDU files, including those the
+TOSSI Foundation changed, keep their original notices. The third-party components
+OCUDU itself includes are listed in COPYRIGHTS.txt.
+
+Files written by the TOSSI Foundation carry its copyright line and are licensed under
+the Apache License, Version 2.0 (LICENSES/Apache-2.0.txt). Files adapted from an OCUDU
+file carry both copyright lines and stay under OCUDU's licence. Every change is
+recorded in the git history.
+
+Other components:
+- include/ocudu/xsm/ (xsm.h and the prebuilt libxsm.so): the xSM shared-memory
+  library, Copyright 2024-2026 coRAN LABS Private Limited, Apache License 2.0.
+- lib/radio/rfsimulator/vendor/: three files from the OpenAirInterface RF simulator
+  (OpenAirInterface Software Alliance), and lib/radio/rfsimulator/oai_shim/: minimal
+  copies of the OpenAirInterface header declarations those files need. Both are under
+  the Collaborative Standards Software License v1.0 (LicenseRef-CSSL-1.0,
+  LICENSES/LicenseRef-CSSL-1.0.txt), are NOT covered by the BSD or Apache licences
+  above, and are compiled only into the optional RF simulator radio
+  (ocudu_radio_rfsimulator).
+
+Names: "OCUDU" is used only to say where the code comes from and in technical
+identifiers (library, namespace and environment-variable names) inherited from
+OCUDU. TOSSI RAN is not affiliated with or endorsed by the OCUDU project, the Linux
+Foundation, Software Radio Systems Limited, the OpenAirInterface Software Alliance
+or NVIDIA.
+
+dApp components (branch with the dApp runtime):
+- The dApp runtime, E3 agent and Class B/C hooks (lib/dapp/, include/ocudu/dapp/,
+  apps/services/dapp/, apps/tools/dapp*, lib/phy/upper/dapp/, lib/scheduler/dapp/,
+  python/ocudu_e3/, schemas/dapp/ and related files) come from the OCUDU AI-RAN working
+  group's ocudu-dapp-platform (https://gitlab.com/ocudu/work_groups/wg2_ai_ran/ocudu-dapp-platform),
+  Copyright (C) 2026 DeepSig Inc. and OCUDU contributors, licensed under BSD-3-Clause-Clear
+  (LICENSES/BSD-3-Clause-Clear.txt) or BSD-3-Clause-Open-MPI as marked in each file.
+  BSD-3-Clause-Clear grants no patent rights. Configuration files adapted from its tutorials
+  (configs/dapp_rfsim/) keep DeepSig's notice.
+- third_party/libe3/: libe3, Copyright (c) 2026 Northeastern University, Apache License 2.0.
+  Its own NOTICE (third_party/libe3/NOTICE) applies and must be passed on with it.
+- third_party/asn1c/: the asn1c ASN.1 compiler, Copyright (c) 2003-2017 Lev Walkin and
+  contributors and (c) 2022-2026 Mouse and contributors, BSD-2-Clause (third_party/asn1c/LICENSE).
+- ASN.1 modules of the O-RAN ALLIANCE, where present, are under LicenseRef-O-RAN-SCCL-1.0
+  (LICENSES/LicenseRef-O-RAN-SCCL-1.0.txt).
+
+TOSSI RAN is also not affiliated with or endorsed by DeepSig Inc. or Northeastern University.

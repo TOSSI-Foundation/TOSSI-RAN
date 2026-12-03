@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "fapi_serializer_p7_ind.h"
 // ponytail: ocudu::span has no fmt::formatter of its own; channel_matrix::resize()'s ocudu_assert formats one, which
 // otherwise fails to compile. fmt's generic range formatter (span has begin()/end()) covers it; drop this once

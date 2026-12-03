@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "radio_factory_sionna_impl.h"
 #include "radio_session_sionna_impl.h"
 #include "../zmq/radio_config_zmq_validator.h"

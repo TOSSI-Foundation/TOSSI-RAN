@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 set -u
 LABEL=$1; PRB=$2; SSB=$3; BAND=$4; FREQ=$5; SRATE=$6; shift 6
 OUT=/tmp/stress_${LABEL}.txt

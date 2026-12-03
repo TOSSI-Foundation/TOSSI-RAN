@@ -1,6 +1,5 @@
-<!--
-SPDX-License-Identifier: BSD-3-Clause-Open-MPI
--->
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 
 # OCUDU Deployment Guide  ACC100 Hardware-Accelerated DU
 

@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # Xn Handover on OCUDU (two-gNB) + Measurement-Report KPIs over O1
 
 Two OCUDU gNBs on the **same 5G core**, joined by an **Xn** interface, so a UE can be

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # Inter-satellite handover over the rfsimulator: two OCUDU gNBs, one LEO satellite each, one OAI nr-
 # uesoftmodem.
 set -euo pipefail

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # Satellites of the regenerative-payload testbeds (scripts/run_ntn_regen.sh). An OVERLAY
 # shared by every gNB-DU and by apps/examples/ntn/ntn_link_delay, so the DUs' SIB19 and the F1 netem delay come from
 # one ephemeris:

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "fapi_serializer_p7_dl.h"
 #include "ocudu/ran/pdcch/pdcch_context.h"
 #include "ocudu/ran/pdcch/search_space.h"

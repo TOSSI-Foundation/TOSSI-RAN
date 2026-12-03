@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
 #include "apps/du_low/du_low_appconfig.h"
 #include "apps/du_low/du_low_appconfig_cli11_schema.h"
 #include "apps/du_low/du_low_appconfig_translators.h"

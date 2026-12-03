@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # gNB-CU on the ground, behind the NTN gateway, for the regenerative-payload testbeds. F1 is bound on bridge br-gs
 # (scripts/ntn_netns.sh), which every satellite netns reaches over its netem-delayed f1-satN veth. NG to the local OAI
 # core (~/oai-cn5g, slice sst 1 without SD) stays terrestrial.

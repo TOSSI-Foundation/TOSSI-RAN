@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "ocudu/hal/cuda/srs_estimator_inline.h"
 #include "ocudu/hal/cuda/vram_srs_buffer.h"
 

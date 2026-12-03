@@ -7,7 +7,7 @@ SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 <img src="docs/tossi-logo.png" alt="TOSSI" width="120"/>
 
-**TOSSI RAN** is a 5G O-RAN CU/DU stack based on **OCUDU** and **OAI RAN** (OpenAirInterface). This tree is its hardware-accelerated CU/DU stack. It exposes live metrics and control to an external NMS over a remote-control WebSocket (see [External NMS interface](#external-nms-interface)).
+**TOSSI RAN** is a 5G O-RAN CU/DU stack based on **OCUDU**, and it interoperates with OpenAirInterface (OAI) components (an OAI L1 over nFAPI, the OAI RF simulator). This tree is its hardware-accelerated CU/DU stack. It exposes live metrics and control to an external NMS over a remote-control WebSocket (see [External NMS interface](#external-nms-interface)).
 
 It adds three independent, opt-in hardware-acceleration paths:
 
@@ -280,4 +280,7 @@ Send `{"cmd": "metrics_subscribe"}` to receive the JSON metrics stream (`cells` 
 
 ## License
 
-BSD 3-Clause Open MPI variant - see the [LICENSE](./LICENSE) file. Portions of this software may implement 3GPP specifications, which may be subject to additional licensing requirements.
+OCUDU code: BSD 3-Clause Open MPI variant, Copyright (C) 2021-2026 Software Radio Systems Limited - see the [LICENSE](./LICENSE) file.
+Files written by the TOSSI Foundation: Apache License 2.0, Copyright 2026 TOSSI Foundation - see [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
+Each file says which applies; [NOTICE](NOTICE) lists the other components and their licences.
+Portions of this software may implement 3GPP specifications, which may be subject to additional licensing requirements.

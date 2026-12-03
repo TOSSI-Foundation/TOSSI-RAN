@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 set(SOURCES
         fapi_serializer_p5.cpp
         fapi_serializer_p7_dl.cpp

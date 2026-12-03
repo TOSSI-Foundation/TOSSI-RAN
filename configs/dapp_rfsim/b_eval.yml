@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 DeepSig Inc.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
 # B1: Class-B reference scheduler, evaluation only (intents validated, then discarded).
 dapp:
   catalog_root: /opt/ocudu/dapps

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 add_library(ocudu_xsm_context STATIC xsm_context.cpp)
 target_include_directories(ocudu_xsm_context PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}

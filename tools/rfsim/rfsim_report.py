@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Turn one rfsim_multi_ue.sh run into a summary table and a per-UE CSV row set.
 
 Reads the iperf3 json the sweep left in /tmp, so it works after the tmux session is

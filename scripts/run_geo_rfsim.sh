@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # Transparent GEO NTN bring-up: OCUDU gNB + OAI nr-uesoftmodem over the rfsimulator.
 # Replaces the ZMQ testbed's three-process setup (gNB, geo_buffered_relay.py, UE) with two: the rfsimulator
 # applies the propagation delay itself, so there is no relay to run or keep in step.

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 set_directory_properties(PROPERTIES LABELS "gpu_fronthaul")
 
 add_executable(srs_inline_benchmark srs_inline_benchmark.cpp)

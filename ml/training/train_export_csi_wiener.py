@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Train the Wiener filter-bank CSI (effective-CQI) predictor on captured dataset CSVs.
 
 Exact paper math (Eqs. 6-14): one linear FIR filter per output horizon, coefficients solved by the

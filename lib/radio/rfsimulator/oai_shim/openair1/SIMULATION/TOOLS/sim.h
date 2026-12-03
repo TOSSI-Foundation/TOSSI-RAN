@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: OpenAirInterface Software Alliance
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: LicenseRef-CSSL-1.0
+
 #pragma once
 #include "PHY/TOOLS/tools_defs.h"
 #include <stdbool.h>

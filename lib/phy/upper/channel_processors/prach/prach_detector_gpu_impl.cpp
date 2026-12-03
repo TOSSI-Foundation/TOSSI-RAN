@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
 // SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 #include "prach_detector_gpu_impl.h"

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Check the LMF's NR Multi-RTT round trips against the round trip the gNB was actually emulating.
 
 The LMF logs one line per paired round (TS 38.305 8.10, RTT = UE Rx-Tx + gNB Rx-Tx):

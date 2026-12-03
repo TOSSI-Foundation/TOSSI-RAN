@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Export a Sionna RT ray-traced channel to an OCUDU CIR artifact."""
 
 import argparse

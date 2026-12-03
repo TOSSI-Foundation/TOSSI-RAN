@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # Precompiled xSM shared library. Defines the imported 'xsm' target used by
 # ocudu_xsm_context and fapi_xsm_transport. No source is compiled here.
 

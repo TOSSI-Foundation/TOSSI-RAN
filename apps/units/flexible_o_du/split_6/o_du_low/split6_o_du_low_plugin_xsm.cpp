@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "split6_o_du_low_plugin_xsm.h"
 
 #include "apps/fapi_split/fapi_xsm_proxy.h"

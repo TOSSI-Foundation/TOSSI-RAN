@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 # Turns du_sat1.yml's rfsimulator server into a client of the UE's server, for the runs where one UE hears several
 # satellites (MODE=isl of scripts/run_ntn_regen.sh). The samples of every DU then sum on the UE's one stream, and
 # each DU keeps its own emulated service link. Satellite 1 reaches the host through veth rf-sat1; du_sat2.yml

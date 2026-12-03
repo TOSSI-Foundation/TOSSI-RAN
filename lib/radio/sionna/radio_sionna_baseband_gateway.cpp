@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "radio_sionna_baseband_gateway.h"
 #include "ocudu/ocuduvec/conversion.h"
 #include "ocudu/support/error_handling.h"

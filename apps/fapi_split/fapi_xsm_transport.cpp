@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "fapi_xsm_transport.h"
 #include "fapi_stats_record.h"
 #include "fapi_xsm_logger.h"

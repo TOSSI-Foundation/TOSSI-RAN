@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "csi_ml_dataset_logger.h"
 #include "fmt/format.h"
 #include <cmath>

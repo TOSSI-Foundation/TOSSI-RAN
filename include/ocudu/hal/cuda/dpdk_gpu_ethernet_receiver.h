@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #pragma once
 
 #include "ocudu/hal/cuda/gpu_frame_notifier.h"

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "lib/cu_cp/cell_meas_manager/slice_aware_matching.h"
 #include "ocudu/ran/s_nssai.h"
 #include <gtest/gtest.h>

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Side-by-side comparison of BSR runs. Each argument is LABEL=run.csv, where LABEL is a fixed timer
 ("sf10", "sf64", ...) or "ML".
 

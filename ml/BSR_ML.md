@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
 # ML-based BSR Periodicity Prediction
 
 The `periodicBSR-Timer` (TS 38.331 `BSR-Config`) is a single static value applied to every UE. A short

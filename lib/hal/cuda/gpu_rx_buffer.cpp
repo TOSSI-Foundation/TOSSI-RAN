@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: Apache-2.0
+
 #include "ocudu/hal/cuda/gpu_rx_buffer.h"
 
 #include <rte_mbuf.h>

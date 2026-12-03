@@ -1,5 +1,5 @@
-# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
-# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
 
 # They keep their own SPDX headers (LicenseRef-CSSL-1.0); see vendor/README.md.
 set(RFSIM_VENDOR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/radio/rfsimulator/simulator.cpp)

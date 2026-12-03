@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: Copyright (C) 2026 DeepSig Inc.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
 # C4: Class-C spectrum authority + Class-B scheduler in authority (interference map -> PRB avoidance).
 cell_cfg:
   # Periodic SRS feeds the Class-C SRS-ISAC producer. period_ms >= TDD period (5 ms).

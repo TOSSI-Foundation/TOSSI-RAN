@@ -1,3 +1,7 @@
+# SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: BSD-3-Clause-Open-MPI
+
 # Partial-regenerative payload, gNB-DU on board satellite 1 (TR 38.821, Section 5.2.2). Runs in network namespace
 # sat1 (scripts/ntn_netns.sh) and reaches the gNB-CU on the ground over F1 on veth f1-sat1, whose netem delay follows
 # the feeder link (scripts/ntn_f1_netem.sh):

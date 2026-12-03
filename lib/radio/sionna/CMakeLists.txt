@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 set(SOURCES_SIONNA
         radio_factory_sionna_impl.cpp
         radio_session_sionna_impl.cpp

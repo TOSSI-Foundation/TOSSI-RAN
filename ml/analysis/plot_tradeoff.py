@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 TOSSI Foundation
+# SPDX-License-Identifier: Apache-2.0
+
 """Plot the latency-vs-#BSRs trade-off from real runs: fixed-timer baselines plus the ML run.
 
 Each argument is LABEL=run.csv, where LABEL is a fixed timer ("sf10", "sf20", ...) or "ML". All runs must

@@ -1,5 +1,6 @@
-// SPDX-FileCopyrightText: Copyright (C) 2026 DeepSig Inc.
-// SPDX-License-Identifier: BSD-3-Clause-Clear
+// SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
+// SPDX-FileCopyrightText: 2026 TOSSI Foundation
+// SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 // Class-A PUSCH hooks are not ported to this tree: they depend on the dApp platform's reworked PUSCH demodulator and
 // CUDA resource grids. Without a target the hook provider keeps the stock channel estimator and demodulator, so these

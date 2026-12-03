@@ -42,7 +42,8 @@ dApp components (branch with the dApp runtime):
   Its own NOTICE (third_party/libe3/NOTICE) applies and must be passed on with it.
 - third_party/asn1c/: the asn1c ASN.1 compiler, Copyright (c) 2003-2017 Lev Walkin and
   contributors and (c) 2022-2026 Mouse and contributors, BSD-2-Clause (third_party/asn1c/LICENSE).
-- ASN.1 modules of the O-RAN ALLIANCE, where present, are under LicenseRef-O-RAN-SCCL-1.0
-  (LICENSES/LicenseRef-O-RAN-SCCL-1.0.txt).
+  Its autotools macros in third_party/asn1c/m4/ are Autoconf Archive files under their own
+  licences (GPL-3.0-or-later WITH Autoconf-exception-macro, LGPL-2.1-or-later); they are build
+  scripts and are not compiled into TOSSI RAN.
 
 TOSSI RAN is also not affiliated with or endorsed by DeepSig Inc. or Northeastern University.

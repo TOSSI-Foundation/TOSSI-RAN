@@ -65,3 +65,35 @@ SPDX-License-Identifier = "Apache-2.0"
 path = "NOTICE"
 SPDX-FileCopyrightText = "2026 TOSSI Foundation"
 SPDX-License-Identifier = "Apache-2.0"
+
+# asn1c (third_party/asn1c) does not tag its files; its LICENSE (BSD-2-Clause) covers the tree.
+# Its examples include ASN.1 modules and sample messages published by 3GPP / IEEE.
+[[annotations]]
+path = "third_party/asn1c/**"
+SPDX-FileCopyrightText = ["2003-2017 Lev Walkin and contributors", "2022-2026 Mouse and contributors"]
+SPDX-License-Identifier = "BSD-2-Clause"
+
+# Autoconf Archive macros used by the asn1c autotools build (not compiled into TOSSI RAN).
+[[annotations]]
+path = ["third_party/asn1c/m4/ax_check_compile_flag.m4", "third_party/asn1c/m4/ax_check_compile_and_link_flag.m4"]
+precedence = "override"
+SPDX-FileCopyrightText = "Autoconf Archive contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later WITH Autoconf-exception-macro"
+
+[[annotations]]
+path = "third_party/asn1c/m4/ax_code_coverage.m4"
+precedence = "override"
+SPDX-FileCopyrightText = "Autoconf Archive contributors"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+# FlatBuffers code generated from schemas/dapp/class-c-publication-v1.fbs (ocudu-dapp-platform).
+[[annotations]]
+path = "python/ocudu_e3/_classc_fbs/**"
+SPDX-FileCopyrightText = "Copyright (C) 2026 DeepSig Inc."
+SPDX-License-Identifier = "BSD-3-Clause-Clear"
+
+# Untagged files from ocudu-dapp-platform.
+[[annotations]]
+path = ["apps/tools/CMakeLists.txt", "python/.gitignore"]
+SPDX-FileCopyrightText = "Copyright (C) 2026 OCUDU contributors"
+SPDX-License-Identifier = "BSD-3-Clause-Open-MPI"

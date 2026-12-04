@@ -7,6 +7,20 @@ SPDX-License-Identifier: BSD-3-Clause-Open-MPI
 
 <img src="docs/tossi-logo.png" alt="TOSSI" width="120"/>
 
+> **This repository is based on the OCUDU project.**
+> TOSSI RAN is a fork of [OCUDU](https://ocudu.org), the open-source 5G O-RAN CU/DU software of the
+> OCUDU Ecosystem Foundation, a Linux Foundation project. It starts from OCUDU's
+> [`release_26_10`](https://gitlab.com/ocudu/ocudu/-/tree/release_26_10), and most of the code here is OCUDU's.
+>
+> - OCUDU project: <https://ocudu.org>
+> - OCUDU source code: <https://gitlab.com/ocudu/ocudu>
+> - OCUDU licence: BSD-3-Clause-Open-MPI, Copyright (C) 2021-2026 Software Radio Systems Limited (see [LICENSE](./LICENSE))
+> - dApp runtime: OCUDU AI-RAN working group's [ocudu-dapp-platform](https://gitlab.com/ocudu/work_groups/wg2_ai_ran/ocudu-dapp-platform) (DeepSig Inc., BSD-3-Clause-Clear)
+>
+> OCUDU files keep their original copyright and licence notices. Files written by the TOSSI Foundation
+> are marked as such and are under the Apache License 2.0; [NOTICE](NOTICE) lists every component and its licence.
+> TOSSI RAN is not affiliated with or endorsed by the OCUDU project, the Linux Foundation or Software Radio Systems.
+
 **TOSSI RAN** is a 5G O-RAN CU/DU stack based on **OCUDU**, and it interoperates with OpenAirInterface (OAI) components (an OAI L1 over nFAPI, the OAI RF simulator). This tree is its hardware-accelerated CU/DU stack. It exposes live metrics and control to an external NMS over a remote-control WebSocket (see [External NMS interface](#external-nms-interface)).
 
 It adds three independent, opt-in hardware-acceleration paths:

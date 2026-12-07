@@ -1,300 +1,204 @@
-<!--
-SPDX-FileCopyrightText: Copyright (C) 2021-2026 Software Radio Systems Limited
-SPDX-License-Identifier: BSD-3-Clause-Open-MPI
--->
+<!-- SPDX-FileCopyrightText: 2026 TOSSI Foundation -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
 
-# TOSSI RAN
+<p align="center">
+  <img src="docs/images/tossi_logo.webp" width="96" alt="TOSSI logo">
+</p>
 
-<img src="docs/tossi-logo.png" alt="TOSSI" width="120"/>
+<h1 align="center">TOSSI RAN</h1>
 
-> **This repository is based on the OCUDU project.**
-> TOSSI RAN is a fork of [OCUDU](https://ocudu.org), the open-source 5G O-RAN CU/DU software of the
-> OCUDU Ecosystem Foundation, a Linux Foundation project. It starts from OCUDU's
-> [`release_26_10`](https://gitlab.com/ocudu/ocudu/-/tree/release_26_10), and most of the code here is OCUDU's.
->
-> - OCUDU project: <https://ocudu.org>
-> - OCUDU source code: <https://gitlab.com/ocudu/ocudu>
-> - OCUDU licence: BSD-3-Clause-Open-MPI, Copyright (C) 2021-2026 Software Radio Systems Limited (see [LICENSE](./LICENSE))
-> - dApp runtime: OCUDU AI-RAN working group's [ocudu-dapp-platform](https://gitlab.com/ocudu/work_groups/wg2_ai_ran/ocudu-dapp-platform) (DeepSig Inc., BSD-3-Clause-Clear)
->
-> OCUDU files keep their original copyright and licence notices. Files written by the TOSSI Foundation
-> are marked as such and are under the Apache License 2.0; [NOTICE](NOTICE) lists every component and its licence.
-> TOSSI RAN is not affiliated with or endorsed by the OCUDU project, the Linux Foundation or Software Radio Systems.
+<p align="center">
+  The 5G radio access network of TOSSI: a gNB with CU and DU applications, hardware acceleration and a dApp runtime.
+</p>
 
-**TOSSI RAN** is a 5G O-RAN CU/DU stack based on **OCUDU**, and it interoperates with OpenAirInterface (OAI) components (an OAI L1 over nFAPI, the OAI RF simulator). This tree is its hardware-accelerated CU/DU stack. It exposes live metrics and control to an external NMS over a remote-control WebSocket (see [External NMS interface](#external-nms-interface)).
+<p align="center">
+  <a href="https://tossi.org/"><b>tossi.org</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://tossi.org/docs/">Documentation</a>
+  &nbsp;·&nbsp;
+  <a href="#build-from-source">Build from source</a>
+</p>
 
-It adds three independent, opt-in hardware-acceleration paths:
+## Overview
 
-- **Hardware-accelerated LDPC encoding and decoding on Intel ACC100 vRAN accelerator cards**, dispatched through the DPDK BBDEV API. The accelerator path replaces the AVX2/AVX-512 software kernels for the two heaviest channel-coding stages (PDSCH encode, PUSCH decode).
-- **GPU-accelerated PRACH preamble detection on NVIDIA Ampere-class GPUs**, dispatched through a fused cuFFTDx kernel chain captured into a CUDA graph. The accelerator path replaces the AVX-512 FFTW software detector for the PRACH inner loop (correlation, IDFT, power accumulation, peak detection).
-- **Inline-GPU uplink-PHY data path for PRACH detection and SRS channel estimation**, where the NIC DMA-writes fronthaul packets directly into GPU VRAM via NVIDIA GPUDirect RDMA and the CPU never sees the IQ payload. See [`docs/DEPLOYMENT_GPU_INLINE.md`](docs/DEPLOYMENT_GPU_INLINE.md) for the full guide.
+TOSSI RAN is based on the OCUDU project (OCUDU Ecosystem Foundation, a Linux Foundation project), the open source
+5G CU/DU software at [gitlab.com/ocudu/ocudu](https://gitlab.com/ocudu/ocudu). It starts from OCUDU release 26.10,
+and most of the code in this repository is OCUDU code.
 
-Everything else in the upper-PHY chain stays on the CPU in all three cases, and the paths can be built and enabled independently. The fork preserves full upstream OCUDU functionality - the same L1/2/3 stack, the same 3GPP and O-RAN Alliance compliance - and adds:
+TOSSI RAN contains the full gNB stack (L1, L2 and L3). It runs as one gNB process or split into CU-CP, CU-UP and DU
+processes, and connects to a 5G core over NG (for example TOSSI Core). The radio can be an SDR, an O-RAN split 7.2
+radio unit, a ZeroMQ or RF simulator link, or an OpenAirInterface (OAI) L1 over FAPI.
 
-- **LDPC offload for PDSCH and PUSCH** via DPDK BBDEV → ACC100 silicon
-- **PRACH detection offload** via cuFFTDx fused kernel + CUDA graph → NVIDIA GPU silicon
-- **Inline-GPU PRACH + SRS** via NIC GPUDirect-RDMA → GPU VRAM, bypassing the CPU entirely for the IQ payload
-- **Unified PHY metrics** instrumenting both software and HW paths with identical fields (direct A/B comparison from one log format)
-- **Multi-VF scaling** out of the box for ACC100; allowlist additional VFs and load spreads automatically
-- **Zero-allocation hot path** on the GPU PRACH path - all device + pinned-host buffers pre-allocated at construction; `detect()` is a single `cudaGraphLaunch + cudaStreamSynchronize`
-- **Configuration-driven activation** - flip ACC100 on/off via DU YAML, the GPU PRACH backend via the `OCUDU_PRACH_DFT_BACKEND` env var, and the inline-GPU path via per-cell `prach_rx_to_gpu` / `srs_rx_to_gpu` YAML flags; no code changes required for any of them
+This branch also contains the dApp runtime of the OCUDU AI-RAN working group
+([ocudu-dapp-platform](https://gitlab.com/ocudu/work_groups/wg2_ai_ran/ocudu-dapp-platform)). A dApp is a program that
+runs next to the gNB, receives data from the PHY and the scheduler, and can control them in real time over the E3
+interface.
 
----
+TOSSI RAN is not affiliated with or endorsed by the OCUDU project, the Linux Foundation or Software Radio Systems.
 
-## Measured impact (real-traffic A/B)
+## What TOSSI adds
 
-### ACC100 LDPC
+All additions are opt-in. When they are not enabled in the build or the configuration, the gNB behaves as OCUDU.
 
-Single-cell n78 100 MHz TDD, 4T4R, real UE + iperf3 + video + speed tests. **Same UE, same RU; only the gNB binary differs.** Mean values over ~175 one-second windows:
+| Area | Description | Guide |
+|---|---|---|
+| ACC100 LDPC offload | PDSCH LDPC encoding and PUSCH LDPC decoding on Intel ACC100 cards through the DPDK BBDEV API. | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) |
+| GPU PRACH detection | PRACH preamble detection on an NVIDIA GPU with a cuFFTDx kernel chain in a CUDA graph. Selected with `OCUDU_PRACH_DFT_BACKEND=gpu_full`. | [docs/DEPLOYMENT_GPU_PRACH.md](docs/DEPLOYMENT_GPU_PRACH.md) |
+| Inline GPU PRACH and SRS | The NIC writes fronthaul packets to GPU memory with GPUDirect RDMA, and PRACH detection and SRS channel estimation run on the GPU. Enabled per cell with `prach_rx_to_gpu` and `srs_rx_to_gpu`. | [docs/DEPLOYMENT_GPU_INLINE.md](docs/DEPLOYMENT_GPU_INLINE.md) |
+| FAPI L1/L2 split | `odu_high` (MAC) and `odu_low` (PHY) run as separate processes. FAPI messages pass over the xSM shared memory transport and an xFAPI bridge, which can also drive an OAI L1 or an NVIDIA Aerial L1. | [docs/FAPI_SPLIT.md](docs/FAPI_SPLIT.md) |
+| Xn handover | Handover between two gNBs over Xn, triggered manually or by A3 measurement reports, and from E2SM-RC control. | [docs/XN_HANDOVER.md](docs/XN_HANDOVER.md) |
+| Network slicing | Per-slice PRB shares (RRMPolicyRatio, TS 28.541), slice admission in DU and CU-CP, slice-aware mobility and per-slice metrics. | [docs/NETWORK_SLICING.md](docs/NETWORK_SLICING.md) |
+| ML in the scheduler | Uplink MCS selection, BSR periodicity prediction, CSI prediction and a hierarchical slice manager (Slice-ML), with training and online retraining in `ml/`. | [ml/ML_MCS.md](ml/ML_MCS.md), [ml/BSR_ML.md](ml/BSR_ML.md) |
+| NTN | GEO and LEO satellite scenarios over ZeroMQ and the RF simulator: geometry-driven delay, satellite switch and handover, regenerative payload and inter-satellite link testbeds, and NRPPa positioning. | `configs/ntn/`, `scripts/` |
+| RF simulator and Sionna | An OAI RF simulator radio driver with a multi-UE test harness, and a Sionna ray-traced channel driver. | `rfsim_multi_ue.sh`, `utils/sionna/` |
+| Sensing | Monostatic sensing in the gNB process. The lower PHY copies TX and RX baseband into a ring, and a sensing library from TOSSI SenF reports to the SenF over Ns. | `sensing` section of the gNB configuration |
+| NMS interface | Every gNB, CU and DU binary can be managed by an external NMS over the remote control WebSocket: JSON metrics, cell administration, mobility, UE, slicing and radio commands. | [External NMS interface](#external-nms-interface) |
 
-| Metric | AVX-512 software | ACC100 hardware | Δ |
-|---|---|---|---|
-| LDPC Decoder avg latency | 51.6 µs | 24.5 µs | **−53 % (2.1× faster)** |
-| LDPC Decoder tail latency (max) | 145.9 µs | 40.5 µs | **−72 % (3.6× tighter)** |
-| LDPC Decoder throughput | 46.6 Mbps | 137.4 Mbps | **+195 % (2.9×)** |
-| PDSCH Processor proc rate | 198.0 Mbps | 310.1 Mbps | **+57 %** |
-| PUSCH Processor proc rate | 24.0 Mbps | 37.4 Mbps | **+56 %** |
-| **Upper-PHY UL CPU usage** | **3.79 %** | **2.36 %** | **−38 %** |
+## dApp runtime
 
-The uplink CPU reduction is the headline operational benefit: roughly **one core freed** under sustained traffic, available for higher cell counts on the same host or tighter scheduling-latency budgets.
+The dApp runtime is built with `-DENABLE_DAPP=ON`. It loads dApp packages from a catalogue, runs them in the gNB process
+or in supervised worker processes, and connects them to hooks in the PHY and the scheduler:
 
-### GPU PRACH
+- **Class B** hooks in the scheduler (MCS, PRB limits and assignment, TPC, layers), with an evaluation-only mode.
+- **Class C** publications from the PHY (spectrum, SRS channel estimates for ISAC, interference maps), sent in process
+  or over a shared memory ring to a separate process.
+- **E3 agent**: the embedded E3 management agent, on a local socket and on E3AP over SCTP. E3 has no authentication,
+  so the examples bind it to loopback.
 
-Single-cell short-format PRACH (B4), seq=64, ports×sym=1, DFT=256. Live gNB with real over-the-air UEs. **Same host, same RU; only the env var differs.** Mean / max over rolling 1000-detect windows in steady state:
-
-| Metric | CPU FFTW | GPU cuFFTDx | Δ |
-|---|---|---|---|
-| **Split 8 / X410 1T1R** mean latency | 112 µs | 78 µs | **−30 %** |
-| Split 8 / X410 1T1R tail latency (max) | 161 µs | 107 µs | **−33 %** |
-| **Split 7.2 / Liteon 4T4R** mean latency | 115 µs | 74 µs | **−36 %** |
-| Split 7.2 / Liteon 4T4R tail latency (max) | 187 µs | 87 µs | **−55 % (2.1× tighter)** |
-| Cold-start CUDA graph build (one-time, pre-UE-attach) | — | 3.5–5 ms | one per config key |
-
-The tail-latency compression is the headline operational benefit: on Liteon 4T4R the worst-case PRACH detect drops by more than half, leaving margin in the slot deadline for everything downstream of the detector.
-
----
-
-## Architecture at a glance
-
-### ACC100 LDPC
-
-```
-┌────────────────────────────────────────────────────────────────────┐
-│ DU-LOW · Upper PHY                                                 │
-│                                                                    │
-│  PDSCH:  TB → segment → ★ LDPC ENC ★ → rate-match → … → OFH TX     │
-│  PUSCH:  OFH RX → demod → rate-dematch → ★ LDPC DEC ★ → CRC → MAC  │
-│                              │                                     │
-└──────────────────────────────┼─────────────────────────────────────┘
-                               ▼
-                  ┌─────────────────────────┐
-                  │  HWACC metric decorator │   (unified metrics tap)
-                  ├─────────────────────────┤
-                  │  pdsch_enc_bbdev_impl   │
-                  │  pusch_dec_bbdev_impl   │   (HARQ context, batching)
-                  ├─────────────────────────┤
-                  │  DPDK BBDEV device      │   (mbuf + op pools)
-                  ├─────────────────────────┤
-                  │  ACC100 silicon         │   (LDPC enc + dec + HARQ)
-                  └─────────────────────────┘
-                            via PCIe / VFIO
-```
-
-LDPC encode and LDPC decode are the only stages that move off-CPU; the upper-PHY factory selects HW or software once at startup based on the YAML.
-
-### GPU PRACH
-
-```
-┌────────────────────────────────────────────────────────────────────┐
-│ DU-LOW · Upper PHY                                                 │
-│                                                                    │
-│  PRACH:  OFH RX → OFDM demod → PRACH buffer → ★ PRACH DETECT ★ → MAC│
-│                                                       │            │
-└───────────────────────────────────────────────────────┼────────────┘
-                                                       ▼
-                                  ┌─────────────────────────────────┐
-                                  │  prach_detector_gpu_impl        │
-                                  │  (CPU prologue: RSSI, ZC cache, │
-                                  │   stage cbf16, graph lookup)    │
-                                  ├─────────────────────────────────┤
-                                  │  CUDA Graph Exec (cached)       │
-                                  │   H2D → cbf16→cf32 → cuFFTDx    │
-                                  │   → combine → per-shift accum   │
-                                  │   → argmax+divide → D2H         │
-                                  ├─────────────────────────────────┤
-                                  │  cuFFT / cuFFTDx / CUDA runtime │
-                                  ├─────────────────────────────────┤
-                                  │  NVIDIA GPU (RTX A4000 / 8000)  │
-                                  └─────────────────────────────────┘
-                                            via PCIe / pinned host
-```
-
-PRACH detect is the only stage that moves off-CPU; the upper-PHY factory selects GPU or CPU once at startup based on the `OCUDU_PRACH_DFT_BACKEND` environment variable.
-
----
-
-## Documentation
-
-| Document | Contents |
+| Item | Location |
 |---|---|
-| **[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)** | Full ACC100 LDPC deployment guide: prerequisites, kernel/VFIO setup, DPDK and pf_bb_config install, build flags, YAML configuration, startup verification, metrics, troubleshooting |
-| **[`docs/DEPLOYMENT_GPU_PRACH.md`](docs/DEPLOYMENT_GPU_PRACH.md)** | Full GPU PRACH deployment guide: prerequisites, NVIDIA driver / CUDA / MathDx install, GPU persistence and clock-lock setup, build flags, env-var configuration, startup verification, kernel-chain reference, metrics, results, troubleshooting |
-| **[`docs/DEPLOYMENT_GPU_INLINE.md`](docs/DEPLOYMENT_GPU_INLINE.md)** | Full inline-GPU PRACH + SRS deployment guide: GPUDirect-RDMA setup, topologies, build flags, YAML configuration, quick start, runtime environment variables, performance results |
-| [`docs/XN_HANDOVER.md`](docs/XN_HANDOVER.md) | Xn handover setup, the two example gNB configs, manual and A3-triggered handover, and O1 measurement KPIs. |
-| [`docs/FAPI_SPLIT.md`](docs/FAPI_SPLIT.md) · [`docs/fapi_split_topologies.md`](docs/fapi_split_topologies.md) | FAPI L1/L2 split: topologies, quick start, configuration, OAI L1 interop. |
-| [`docs/NETWORK_SLICING.md`](docs/NETWORK_SLICING.md) | Network slicing: per-slice RRM, admission control, slice-aware mobility, O1 metrics, configuration. |
-| [`ml/ML_MCS.md`](ml/ML_MCS.md) | ML-based UL link adaptation: inference, dataset logging, online training, configuration. |
+| Runtime, E3 agent, IPC | `lib/dapp/`, `include/ocudu/dapp/` |
+| PHY and scheduler hooks | `lib/phy/upper/dapp/`, `lib/scheduler/dapp/` |
+| gNB service | `apps/services/dapp/` |
+| Tools | `ocudu-dappctl`, `ocudu-dapp-package`, `ocudu-dapp-preflight` (`apps/tools/`) |
+| Python E3 client | `python/ocudu_e3/` (package `ocudu-e3`) |
+| Schemas | `schemas/dapp/`, `schemas/e3/` |
+| Example configurations | `configs/dapp_rfsim/` (Class B, Class C in process and in a separate process, B and C together) |
 
----
+The CMake options `ENABLE_E3` and `ENABLE_E3_ASN1_CODEC` (both on by default when `ENABLE_DAPP` is on) select the E3
+agent and its APER codec. Class C metadata needs `flatc` and the FlatBuffers headers. `OCUDU_DAPP_LIBE3_INTEROP=ON`
+builds libe3 (`third_party/libe3/`) and the interoperability tests against it. With `ENABLE_DAPP`, `make install`
+also installs the dApp SDK (headers, schemas, CMake package `OCUDUDAppSDK` and the Python client).
 
-## Quick start (ACC100 path)
+## Build from source
 
-Prerequisites in one line: Intel ACC100 with at least one VF, DPDK ≥ 22.11, `pf_bb_config` ≥ 24.03, IOMMU on, hugepages allocated. Full prerequisite + setup procedure in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+### Requirements
 
-```bash
-# Build
-mkdir -p build_hwacc && cd build_hwacc
-sudo cmake -DDU_SPLIT_TYPE=SPLIT_7_2 \
-           -DENABLE_DPDK=True \
-           -DENABLE_PDSCH_HWACC=True \
-           -DENABLE_PUSCH_HWACC=True \
-           -DASSERT_LEVEL=MINIMAL \
-           ../
-sudo make -j$(nproc)
+On Ubuntu, the base build needs `cmake make gcc g++ pkg-config libfftw3-dev libmbedtls-dev libsctp-dev libyaml-cpp-dev
+libgtest-dev` (see `docker/scripts/install_dependencies.sh`). DPDK, CUDA and the accelerator drivers are needed only
+for the paths that use them; their versions and setup are in the deployment guides and in
+[docs/nvidia_cuda_build.md](docs/nvidia_cuda_build.md).
 
-# Run
-sudo ./apps/gnb/gnb -c /path/to/gnb_acc100.yaml
-```
+### CMake options
 
-Look for these lines in the log to confirm the accelerator is in use:
+| Option | Default | Description |
+|---|---|---|
+| `DU_SPLIT_TYPE` | `DYNAMIC` | DU split to build: `DYNAMIC`, `SPLIT_6`, `SPLIT_7_2`, `SPLIT_8`, `SPLIT_FAPI` |
+| `ENABLE_DPDK` | `OFF` | DPDK (needed for ACC100 and the inline GPU path) |
+| `ENABLE_PDSCH_HWACC`, `ENABLE_PUSCH_HWACC` | | ACC100 LDPC encoder and decoder |
+| `ENABLE_CUDA` | `OFF` | NVIDIA CUDA acceleration |
+| `ENABLE_DFT_GPU` | `OFF` | GPU PRACH detector (needs CUDA) |
+| `ENABLE_GPU_FRONTHAUL` | `OFF` | GPU-backed DPDK mempools for inline fronthaul (needs DPDK, CUDA and DPDK gpudev) |
+| `ENABLE_RFSIM` | `OFF` | OAI RF simulator radio |
+| `ENABLE_DAPP` | `OFF` | dApp SDK and runtime |
 
-```
-[HWACC] [I] [bbdev] dev=0 driver=intel_acc100_vf ...
-[HWACC] [I] [bbdev] dev=0 started: ldpc_enc_q=N ldpc_dec_q=N ...
-```
+### Build commands
 
-## Quick start (GPU PRACH path)
-
-Prerequisites in one line: NVIDIA Ampere GPU (SM86+), CUDA Toolkit ≥ 12.0, NVIDIA MathDx 26.03 at `/opt/nvidia-mathdx-26.03.0-cuda13/`, NVIDIA driver ≥ 525. Full prerequisite + setup procedure in [`docs/DEPLOYMENT_GPU_PRACH.md`](docs/DEPLOYMENT_GPU_PRACH.md).
-
-```bash
-# Build
-mkdir -p build_gpu_split7_2 && cd build_gpu_split7_2
-cmake -DDU_SPLIT_TYPE=SPLIT_7_2 \
-      -DENABLE_DFT_GPU=ON \
-      -DENABLE_DPDK=True \
-      -DASSERT_LEVEL=MINIMAL \
-      ../
+```sh
+mkdir -p build && cd build
+cmake -DDU_SPLIT_TYPE=SPLIT_7_2 -DENABLE_DPDK=True -DASSERT_LEVEL=MINIMAL ../
 make -j$(nproc)
-
-# Run with GPU PRACH detector
-OCUDU_PRACH_DFT_BACKEND=gpu_full \
-  ./apps/gnb/gnb -c /path/to/gnb_split7_2.yaml
 ```
 
-Look for these lines in the log to confirm the GPU detector is in use:
+`build.sh` runs these commands. For the ACC100 build, add `-DENABLE_PDSCH_HWACC=True -DENABLE_PUSCH_HWACC=True`; for the
+GPU PRACH build, add `-DENABLE_DFT_GPU=ON`. For a dApp build, add `-DENABLE_DAPP=ON` (and `-DENABLE_RFSIM=ON` for the
+examples in `configs/dapp_rfsim/`).
 
+The build produces `apps/gnb/gnb`, `apps/cu/ocu`, `apps/cu_cp/ocucp`, `apps/cu_up/ocuup`, `apps/du/odu`,
+`apps/du_low/odu_low` and, for `SPLIT_FAPI`, `odu_high` and `odu_low_fapi`.
+
+## Getting started
+
+Run the gNB with one or more configuration files. Files given later override earlier ones, and command line options
+override the files (see [configs/readme.md](configs/readme.md)):
+
+```sh
+sudo ./build/apps/gnb/gnb -c configs/gnb_ru_liteon_tdd_n78_100mhz.yml
 ```
-PRACH DFT backend: gpu_full (CUDA-shell detector)
-[prach_detector_gpu] constructed: idft_long=1024 idft_short=256 max_batch=768 ...
-[prach_detector_gpu] graph cache miss #1: long=false seq=64 ports*sym=1 dft=256 ... build=4953us
-[prach_detector_gpu] stats: detects=1000 graph_builds=1 cached_graphs=1 mean=78us min=70us max=107us
-```
 
-The CPU fallback detector's stats line should show `detects=0` throughout the run, confirming all PRACH windows are routed to the GPU path.
-
----
-
-## Xn handover
-
-Two OCUDU gNBs on the same 5G core, joined by an **Xn** interface, so a UE is handed over directly between them (RAN-to-RAN signalling over Xn, then an NGAP Path Switch to the AMF to repoint the downlink). A working intra-frequency two-gNB pair ships in `configs/` ([`..._xnap_gnb1.yml`](configs/gnb_ru_liteon_tdd_n78_100mhz_xnap_gnb1.yml), [`..._xnap_gnb2.yml`](configs/gnb_ru_liteon_tdd_n78_100mhz_xnap_gnb2.yml)). Handovers trigger two ways:
-
-| Trigger | How |
-|---|---|
-| **gNB-triggered (manual)** | `ho <serving_pci> <rnti> <target_pci> <target_plmn> <target_tac>` on the serving gNB console |
-| **A3 event-triggered (automatic)** | set `cu_cp.mobility.trigger_handover_from_measurements: true`; the UE's A3 measurement report drives the HO |
-
-The same serving/neighbour measurements (RSRP/RSRQ/SINR) are also exported as `cu-cp.meas_reports` KPIs over O1. Full setup and config reference: [`docs/XN_HANDOVER.md`](docs/XN_HANDOVER.md).
-
----
-
-## FAPI L1/L2 split
-
-An **in-process FAPI split between L2 (MAC) and L1 (PHY)**, with messages flowing through an **xSM (DPDK-backed shared-memory) transport** and an **XFAPI translator-bridge** sitting between the two processes. `odu_high` (L2/MAC) and `odu_low` (L1/PHY) can run as separate processes, optionally on separate hosts, while remaining wire-compatible with the upstream OCUDU FAPI implementation; the same `odu_high` can also drive an **OAI L1** over the bridge via nFAPI. Full setup, topologies, and configuration: [`docs/FAPI_SPLIT.md`](docs/FAPI_SPLIT.md) and [`docs/fapi_split_topologies.md`](docs/fapi_split_topologies.md).
-
----
-
-## Network slicing
-
-End-to-end 5G network slicing across the DU scheduler, DU/CU admission, and CU-CP mobility. A slice is one **S-NSSAI** (`SST` + optional `SD`); per-slice PRB tiers follow **TS 28.541 RRMPolicyRatio**, the DU and CU-CP both enforce slice admission, handovers are vetoed or re-ranked when the target cell can't serve the UE's active slices, and per-slice metrics are exported over O1. Full details and configuration: [`docs/NETWORK_SLICING.md`](docs/NETWORK_SLICING.md).
-
----
-
-## ML-based UL link adaptation
-
-Machine-learning uplink MCS selection for the scheduler. A gradient-boosted model predicts `P(crc_success | channel state, candidate MCS)`; at decision time the scheduler sweeps candidate MCS and picks the highest whose predicted success meets the configured BLER target, falling back to OLLA otherwise. Inference, dataset logging and online retraining are all gated by the `ml_mcs` YAML block and disabled by default. Full details: [`ml/ML_MCS.md`](ml/ML_MCS.md).
-
----
+`run_stack.sh` starts the CU (`configs/cu.yml`) and then the DU of a split deployment, and writes the logs to
+`logs/<timestamp>/`. `rfsim_multi_ue.sh` starts several OAI UEs against an RF simulator gNB and runs iperf on each.
+The `docker/` folder has Docker Compose files for a gNB with a core, a CU/DU split and a Grafana monitoring stack
+(see [docker/README.md](docker/README.md)).
 
 ## External NMS interface
 
-Every gNB, CU and DU binary in this tree can be managed by an external NMS through the remote-control WebSocket. Enable it in the config; keep it on loopback (or behind an authenticated proxy), since the port itself is unauthenticated:
+The remote control WebSocket is enabled in the configuration. The port has no authentication, so keep it on loopback
+or behind an authenticated proxy:
 
 ```yaml
 remote_control:
   enabled: true
   bind_addr: 127.0.0.1
-  port: 8001            # 8002 for the CU of a split (configs/cu.yml), so both can run on one host
+  port: 8001            # 8002 for the CU of a split (configs/cu.yml)
 metrics:
-  enable_json: true     # JSON metrics pushed to every subscriber
-  layers:               # per-layer telemetry, each opt-in
-    enable_sched_ue: true
-    enable_rlc: true
-    enable_du_low: true # PHY
-    enable_pdcp: true   # CU
-    enable_rrc: true    # CU: RRC, mobility, UE measurement reports
-    enable_ngap: true   # CU
-  periodicity:
-    du_report_period: 1000
+  enable_json: true
 ```
 
-Send `{"cmd": "metrics_subscribe"}` to receive the JSON metrics stream (`cells` with `cell_metrics`, `ue_list` and `event_list`; `rlc_metrics`; `du_low`; `cu-cp`; `cu-up`; `ru`); `metrics_unsubscribe` stops it. Every other command is a JSON object with `cmd` and its arguments, answered with one JSON reply:
+Send `{"cmd": "metrics_subscribe"}` to receive the JSON metrics stream. Other commands are JSON objects with `cmd` and
+their arguments, for example `cell_status`, `cell_lock`, `trigger_handover`, `ue_release`, `rrm_policy_ratio_set` and
+`ru_gain_set`. TOSSI NMS uses this interface, through the agents in
+[tossi-ran-services](https://github.com/TOSSI-Foundation/tossi-ran-services).
 
-| Area | Commands |
-|---|---|
-| Cell administration (CU-CP) | `cell_status`, `cell_lock`, `cell_unlock`, `cell_bar`, `cell_unbar`, `sib_update` |
-| Mobility (CU-CP) | `trigger_handover`, `trigger_conditional_handover`, `mobility_report_config_set` / `_remove`, `mobility_periodic_report_set`, `mobility_neighbor_add` / `_remove`, `mobility_cell_set` / `_remove` |
-| UE (CU-CP, DU) | `ue_release` (to RRC_IDLE, optional redirect), `ue_sched_config_set` (per-UE PRB floor / cap and max HARQ retransmissions) |
-| Slicing (DU) | `rrm_policy_ratio_set` (per-slice min / max / dedicated PRB share) |
-| Link adaptation (DU) | `agent_policy_set` (in-DU link-adaptation policy: off / shadow / active, MCS bounds, BLER targets, red line; the scheduler's `cell_metrics.la_policy` reports its version, mode and reverts) |
-| Radio (DU, RU) | `ssb_set`, `ru_gain_set`, `ru_tx_time_offset_set` (SDR radios; Open Fronthaul RUs are configured over M-plane), `ntn_config_update` |
+## Project layout
 
----
-
-## Repository layout
-
-| Path | Contents |
-|---|---|
-| [`apps/`](apps/) | Application units (gNB, DU, CU, split-7.2 / split-8 helpers) |
-| [`lib/hal/dpdk/`](lib/hal/dpdk/) | DPDK EAL, mbuf pools, **BBDEV device wrappers** (`bbdev_acc.cpp`, op pool factory) |
-| [`lib/hal/cuda/`](lib/hal/cuda/) | CUDA HAL: **`prach_detector_gpu_kernel.cu`** (six per-stage kernels) and **`prach_detector_gpudx_kernel.cu`** (cuFFTDx fused kernel for sizes 128–4096) for the GPU PRACH path, plus the **inline-GPU pipelines + kernels** (`inline_prach_pipeline.cpp`, `inline_srs_pipeline.cpp`, `*_inline_kernels.cu`, `*_inline_bfp_kernel.cu`, `vram_prach_buffer.cpp`, `vram_srs_buffer.cpp`, `gpu_dpdk_mempool.cpp`) |
-| [`lib/phy/upper/channel_processors/`](lib/phy/upper/channel_processors/) | Upper-PHY processors; **HW LDPC encode/decode BBDEV impls** live here |
-| [`lib/phy/upper/channel_processors/prach/`](lib/phy/upper/channel_processors/prach/) | PRACH detector implementations; **`prach_detector_gpu_impl.cpp`** drives the CUDA graph pipeline and CPU bookends |
-| [`lib/phy/metrics/`](lib/phy/metrics/) | PHY metrics, including the **HWACC decorator** layer and the unified GPU/CPU PRACH detector stats |
-| [`lib/du/du_low/`](lib/du/du_low/) | DU-low (PHY) factory and runtime; reads `OCUDU_PRACH_DFT_BACKEND` to choose the PRACH detector |
-| [`lib/du/du_high/`](lib/du/du_high/) | DU-high (MAC, RLC, scheduler) |
-| [`lib/ipc/xsm/`](lib/ipc/xsm/) · [`lib/fapi/serialization/`](lib/fapi/serialization/) | xSM shared-memory transport and FAPI P5/P7 serialization for the FAPI L1/L2 split |
-| [`lib/scheduler/slicing/`](lib/scheduler/slicing/) | Per-slice PRB allocation (`inter_slice_scheduler`) for network slicing |
-| [`lib/scheduler/support/`](lib/scheduler/support/) | ML MCS predictor and exported model |
-| [`ml/`](ml/) | ML training, serving (online retrain), and analysis framework |
-| [`lib/cu_cp/`](lib/cu_cp/) · [`lib/cu_up/`](lib/cu_up/) | CU control plane and user plane |
-| [`docs/`](docs/) | Project documentation (this fork's deployment + integration guides) |
-
----
+```text
+apps/           gNB, CU, CU-CP, CU-UP, DU, DU-low and FAPI split applications, services and dApp tools
+lib/            RAN libraries: PHY, MAC, scheduler, RLC, PDCP, RRC, NGAP, F1AP, E1AP, XnAP, E2, OFH, dApp
+include/ocudu/  public headers (including the dApp ABI and the xSM library header)
+configs/        example configurations (NTN, Sionna, handover, slicing, ML, FAPI split, dApp)
+docs/           deployment and feature guides
+ml/             ML training, serving, analysis and models
+python/         ocudu_e3 Python E3 client
+schemas/        dApp and E3 schemas
+scripts/        NTN run and analysis scripts
+third_party/    libe3 and asn1c
+tools/rfsim/    RF simulator provisioning and test tools
+utils/sionna/   Sionna channel export and demo
+docker/         Docker Compose deployments
+external/       header-only libraries included by OCUDU
+tests/          unit, integration and interoperability tests
+```
 
 ## License
 
-OCUDU code: BSD 3-Clause Open MPI variant, Copyright (C) 2021-2026 Software Radio Systems Limited - see the [LICENSE](./LICENSE) file.
-Files written by the TOSSI Foundation: Apache License 2.0, Copyright 2026 TOSSI Foundation - see [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
-Each file says which applies; [NOTICE](NOTICE) lists the other components and their licences.
-Portions of this software may implement 3GPP specifications, which may be subject to additional licensing requirements.
+OCUDU code is licensed under the BSD-3-Clause-Open-MPI licence (see [LICENSE](LICENSE)). Files written by the TOSSI
+Foundation are licensed under the Apache License, Version 2.0 ([LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)).
+The dApp runtime is under BSD-3-Clause-Clear or BSD-3-Clause-Open-MPI as marked in each file. Each file states its
+licence, and [NOTICE](NOTICE) and [COPYRIGHTS.txt](COPYRIGHTS.txt) list the other components. Portions of this
+software may implement 3GPP specifications, which may be subject to additional licensing requirements.
+
+## References
+
+| Project | Use in this repository | Licence |
+|---|---|---|
+| [OCUDU](https://gitlab.com/ocudu/ocudu) (Software Radio Systems, OCUDU contributors) | Upstream project, release 26.10 | BSD-3-Clause-Open-MPI |
+| [ocudu-dapp-platform](https://gitlab.com/ocudu/work_groups/wg2_ai_ran/ocudu-dapp-platform) (DeepSig Inc., OCUDU contributors) | dApp runtime, E3 agent, Class B/C hooks, Python E3 client, schemas | BSD-3-Clause-Clear, BSD-3-Clause-Open-MPI |
+| libe3 (Northeastern University) | `third_party/libe3/`, E3AP interoperability | Apache-2.0 |
+| asn1c (Lev Walkin, Mouse and contributors) | `third_party/asn1c/`, ASN.1 compiler for the E3 codecs | BSD-2-Clause |
+| xSM (coRAN LABS) | Shared memory transport of the FAPI split (`include/ocudu/xsm/`, prebuilt) | Apache-2.0 |
+| OpenAirInterface RF simulator (OpenAirInterface Software Alliance) | `lib/radio/rfsimulator/vendor/`, optional RF simulator radio | LicenseRef-CSSL-1.0 |
+| Libraries in `external/` (fmt, CLI11, nlohmann/json, uWebSockets and others) | Included by OCUDU, listed in [COPYRIGHTS.txt](COPYRIGHTS.txt) | MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, CC0-1.0, BSL-1.0 |
+| [tossi-senf](https://github.com/TOSSI-Foundation/tossi-senf) | Sensing function library (`cmd/ocudu-sensing`) loaded by the `sensing` section | Apache-2.0 |
+| [tossi-ran-services](https://github.com/TOSSI-Foundation/tossi-ran-services) | NMS agents that use the remote control interface | Apache-2.0 |
+| 3GPP TS 38.413 | NG Application Protocol (NGAP) | Specification |
+| 3GPP TS 38.473 | F1 Application Protocol (F1AP) | Specification |
+| 3GPP TS 38.463 | E1 Application Protocol (E1AP) | Specification |
+| 3GPP TS 38.423 | Xn Application Protocol (XnAP) | Specification |
+| 3GPP TS 38.455 | NR Positioning Protocol A (NRPPa) | Specification |
+| 3GPP TS 38.331 | NR Radio Resource Control (RRC) | Specification |
+| 3GPP TS 28.541 | 5G Network Resource Model (RRMPolicyRatio) | Specification |
+| 3GPP TS 38.482, TS 38.483, TS 23.137 | Ns interface and sensing function, as cited by the sensing service | Specification |
+| O-RAN.WG4.CUS | O-RAN Open Fronthaul control, user and synchronisation plane | Specification |
+| O-RAN E2SM-KPM, E2SM-RC | E2 service models | Specification |
+| SCF-222 | Small Cell Forum 5G FAPI: PHY API | Specification |
